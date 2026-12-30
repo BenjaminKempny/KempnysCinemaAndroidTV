@@ -26,12 +26,13 @@ import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
+import java.io.File
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 
 /** The media type the cinema home is currently scoped to (web: `media` query param). */
 enum class CinemaMediaType(val itemKind: BaseItemKind, val collectionType: CollectionType) {
@@ -60,6 +61,8 @@ data class CinemaHomeState(
 	val catalogTotal: Int = 0,
 	val catalogLoadingMore: Boolean = false,
 	val collections: List<BaseItemDto> = emptyList(),
+	val collectionOffset: Int = 0,
+	val collectionsHaveMore: Boolean = false,
 	val genres: GenreIndex? = null,
 	val genreError: Boolean = false,
 	val libraryId: UUID? = null,
@@ -77,6 +80,7 @@ data class CinemaHomeState(
 class CinemaHomeViewModel(
 	private val api: ApiClient,
 	private val userViewsRepository: UserViewsRepository,
+	cacheDirectory: File? = null,
 ) : ViewModel() {
 	private val itemsApi = api.itemsApi
 	private val _state = MutableStateFlow(CinemaHomeState())
@@ -84,16 +88,24 @@ class CinemaHomeViewModel(
 
 	private var loadJob: Job? = null
 	private var pageJob: Job? = null
-	private val collectionMatchCache = ConcurrentHashMap<Pair<UUID, CinemaMediaType>, Boolean>()
-	private var genreData = GenreData(api)
+	private var resumeJob: Job? = null
+	private var cache = cacheDirectory?.let(::CinemaCache)
+	private var genreData = GenreData(api, cache)
 	private var genreAccount: String? = null
 	private var genreOptions = GenreOptions()
 
 	internal fun configureGenres(account: String?, options: GenreOptions) {
 		if (account == genreAccount && genreOptions == options) return
-		if (account != genreAccount) genreData = GenreData(api)
+		val switched = genreAccount != null && account != genreAccount
 		genreAccount = account
 		genreOptions = options
+		if (switched) {
+			cache = null
+			genreData = GenreData(api, null)
+			_state.value = CinemaHomeState()
+			load()
+			return
+		}
 		_state.update { it.copy(genres = null, loadedViews = it.loadedViews - CinemaView.Genres) }
 		if (state.value.view == CinemaView.Genres) load(force = false)
 	}
@@ -124,8 +136,8 @@ class CinemaHomeViewModel(
 	}
 
 	fun refresh() {
-		genreData = GenreData(api)
-		load(force = true)
+		genreData = GenreData(api, cache)
+		load(force = true, invalidate = true)
 	}
 
 	/**
@@ -135,12 +147,14 @@ class CinemaHomeViewModel(
 	 */
 	fun refreshContinueWatching() {
 		val snapshot = _state.value
-		if (snapshot.view != CinemaView.All) return
+		if (snapshot.view != CinemaView.All || !snapshot.spotlightLoaded) return
 
-		viewModelScope.launch(Dispatchers.IO) {
+		resumeJob?.cancel()
+		resumeJob = viewModelScope.launch(Dispatchers.IO) {
 			try {
 				val resume = loadContinueWatching(snapshot.libraryId, snapshot.mediaType)
 				_state.update {
+					ensureActive()
 					if (it.mediaType == snapshot.mediaType && it.view == CinemaView.All && it.libraryId == snapshot.libraryId) {
 						it.copy(continueWatching = resume)
 					} else it
@@ -151,10 +165,10 @@ class CinemaHomeViewModel(
 		}
 	}
 
-	private fun load(force: Boolean = true) {
+	private fun load(force: Boolean = true, invalidate: Boolean = false) {
 		loadJob?.cancel()
 		pageJob?.cancel()
-		if (force) collectionMatchCache.clear()
+		resumeJob?.cancel()
 		// Publish before launching IO: rapid tab switches must not see the old loading flag,
 		// and cancelling pagination must not leave its spinner permanently enabled.
 		_state.update {
@@ -170,9 +184,15 @@ class CinemaHomeViewModel(
 
 		val data = genreData
 		val options = genreOptions
+		val disk = cache
 		loadJob = viewModelScope.launch(Dispatchers.IO) {
 			try {
-				val libraryId = resolveLibraryId(snapshot.mediaType)
+				if (invalidate) disk?.invalidate()
+				val libraryId = when {
+					snapshot.view == CinemaView.Collections -> snapshot.libraryId
+					CinemaView.Genres in snapshot.loadedViews || snapshot.spotlightLoaded -> snapshot.libraryId
+					else -> resolveLibraryId(snapshot.mediaType)
+				}
 
 				// A newer load may have cancelled this job while requests were in flight;
 				// without this the stale result would overwrite the fresh state.
@@ -181,14 +201,40 @@ class CinemaHomeViewModel(
 				when (snapshot.view) {
 					CinemaView.All -> {
 						val needsHero = !snapshot.spotlightLoaded
-						val needsResume = !snapshot.spotlightLoaded
 						val needsCatalog = CinemaView.All !in snapshot.loadedViews
-
-						val (hero, resume, page) = coroutineScope {
-							val heroDef = async { if (needsHero) loadHero(libraryId, snapshot.mediaType) else snapshot.hero }
-							val resumeDef = async { if (needsResume) loadContinueWatching(libraryId, snapshot.mediaType) else snapshot.continueWatching }
-							val pageDef = async { if (needsCatalog) loadCatalogPage(libraryId, snapshot, startIndex = 0) else Page(snapshot.catalog, snapshot.catalogTotal) }
-							Triple(heroDef.await(), resumeDef.await(), pageDef.await())
+						val key = "home-$libraryId-${snapshot.mediaType}-${snapshot.sort}"
+						if (!invalidate && needsHero && snapshot.catalog.isEmpty()) {
+							disk?.read<HomePreview>(key)?.let { preview ->
+								ensureActive()
+								val hero = preview.hero.map { it.toHeroItem() }
+								_state.update { it.copy(hero = hero, continueWatching = preview.resume, catalog = preview.catalog) }
+							}
+						}
+						val heroItems = coroutineScope {
+							val heroRequest = if (needsHero) async {
+								val items = loadHero(libraryId, snapshot.mediaType)
+								val hero = items.map { it.toHeroItem() }
+								_state.update {
+									ensureActive()
+									it.copy(hero = hero)
+								}
+								items
+							} else null
+							if (needsHero) launch {
+								val resume = loadContinueWatching(libraryId, snapshot.mediaType)
+								_state.update {
+									ensureActive()
+									it.copy(continueWatching = resume)
+								}
+							}
+							if (needsCatalog) launch {
+								val page = loadCatalogPage(libraryId, snapshot, startIndex = 0)
+								_state.update {
+									ensureActive()
+									it.copy(catalog = page.items, catalogTotal = page.total)
+								}
+							}
+							heroRequest?.await()
 						}
 						ensureActive()
 
@@ -196,27 +242,19 @@ class CinemaHomeViewModel(
 							it.copy(
 								loading = false,
 								libraryId = libraryId,
-								hero = hero,
-								continueWatching = resume,
-								catalog = page.items,
-								catalogTotal = page.total,
 								loadedViews = it.loadedViews + CinemaView.All,
 								spotlightLoaded = true,
 							)
 						}
+						if (heroItems != null && needsCatalog && disk != null) {
+							val current = state.value
+							ensureActive()
+							disk.write(key, HomePreview(heroItems, current.continueWatching, current.catalog.take(CATALOG_PAGE_SIZE)))
+						}
 					}
 
 					CinemaView.Collections -> {
-						val collections = loadCollections(snapshot.mediaType)
-						ensureActive()
-						_state.update {
-							it.copy(
-								loading = false,
-								libraryId = libraryId,
-								collections = collections,
-								loadedViews = it.loadedViews + CinemaView.Collections,
-							)
-						}
+						loadCollections(data, snapshot.mediaType, libraryId, 0)
 					}
 
 					CinemaView.Genres -> {
@@ -227,7 +265,7 @@ class CinemaHomeViewModel(
 							ensureActive()
 							_state.update { it.copy(libraryId = libraryId, genres = preview, genreError = false) }
 						}
-						val sets = if (preload) data.collections(snapshot.mediaType) else emptyList()
+						val sets = if (preload) data.collections(snapshot.mediaType, options) else emptyList()
 						val index = if (sets.isEmpty()) preview else GenreIndex(titles, snapshot.mediaType, sets, options)
 						ensureActive()
 						_state.update {
@@ -256,6 +294,14 @@ class CinemaHomeViewModel(
 	/** Infinite scroll — appends the next catalog page (web: `InfiniteScroll.tsx`). */
 	fun loadNextCatalogPage() {
 		val snapshot = _state.value
+		if (snapshot.view == CinemaView.Collections && snapshot.collectionsHaveMore && !snapshot.loading) {
+			val data = genreData
+			_state.update { it.copy(loading = true) }
+			pageJob = viewModelScope.launch(Dispatchers.IO) {
+				loadCollections(data, snapshot.mediaType, snapshot.libraryId, snapshot.collectionOffset)
+			}
+			return
+		}
 		if (snapshot.loading || snapshot.view != CinemaView.All) return
 		if (snapshot.catalogLoadingMore || !snapshot.catalogHasMore) return
 		// State is published before the coroutine finishes. Checking Job.isActive here
@@ -304,20 +350,20 @@ class CinemaHomeViewModel(
 		null
 	}
 
-	private suspend fun loadHero(libraryId: UUID?, mediaType: CinemaMediaType): List<CinemaHeroItem> {
+	private suspend fun loadHero(libraryId: UUID?, mediaType: CinemaMediaType): List<BaseItemDto> {
 		val result by itemsApi.getItems(
 			parentId = libraryId,
 			includeItemTypes = setOf(mediaType.itemKind),
 			collapseBoxSetItems = false,
 			recursive = true,
 			sortBy = setOf(ItemSortBy.RANDOM),
-			fields = ItemRepository.browseFields,
+			fields = setOf(ItemFields.GENRES, ItemFields.OVERVIEW),
 			imageTypeLimit = 1,
 			limit = HERO_LIMIT,
 			enableTotalRecordCount = false,
 		)
 
-		return result.items.map { item -> item.toHeroItem() }
+		return result.items
 	}
 
 	private suspend fun loadContinueWatching(libraryId: UUID?, mediaType: CinemaMediaType): List<BaseItemDto> = coroutineScope {
@@ -384,7 +430,6 @@ class CinemaHomeViewModel(
 			recursive = true,
 			sortBy = setOf(snapshot.sort.sortBy),
 			sortOrder = setOf(snapshot.sort.sortOrder),
-			fields = ItemRepository.browseFields,
 			imageTypeLimit = 1,
 			startIndex = startIndex,
 			limit = CATALOG_PAGE_SIZE,
@@ -399,46 +444,34 @@ class CinemaHomeViewModel(
 	 * when it actually contains some — otherwise the movie collections would also show up
 	 * under Shows.
 	 */
-	private suspend fun loadCollections(mediaType: CinemaMediaType): List<BaseItemDto> = coroutineScope {
-		val result by itemsApi.getItems(
-			includeItemTypes = setOf(BaseItemKind.BOX_SET),
-			recursive = true,
-			sortBy = setOf(ItemSortBy.SORT_NAME),
-			fields = ItemRepository.browseFields,
-			imageTypeLimit = 1,
-			limit = COLLECTION_LIMIT,
-		)
-
-		result.items
-			.chunked(COLLECTION_PROBE_CHUNK)
-			.flatMap { chunk ->
-				chunk
-					.map { collection -> async { collection.takeIf { contains(it.id, mediaType) } } }
-					.awaitAll()
-			}
-			.filterNotNull()
-	}
-
-	private suspend fun contains(collectionId: UUID, mediaType: CinemaMediaType): Boolean {
-		val cacheKey = Pair(collectionId, mediaType)
-		collectionMatchCache[cacheKey]?.let { return it }
-
-		return try {
-			val result by itemsApi.getItems(
-				parentId = collectionId,
-				includeItemTypes = setOf(mediaType.itemKind),
-				collapseBoxSetItems = false,
-				recursive = true,
-				limit = 1,
-				enableTotalRecordCount = false,
+	private suspend fun loadCollections(data: GenreData, mediaType: CinemaMediaType, libraryId: UUID?, start: Int) = coroutineScope {
+		val boxes = data.boxSets(mediaType)
+		var offset = start
+		val matches = mutableListOf<BaseItemDto>()
+		while (offset < boxes.size && matches.size < COLLECTION_PAGE_SIZE) {
+			val end = minOf(offset + COLLECTION_PROBE_CHUNK, boxes.size)
+			matches += boxes.subList(offset, end).map { box ->
+				async {
+					try {
+						box.takeIf { data.contains(it.id, mediaType) }
+					} catch (error: ApiClientException) {
+						Timber.w(error, "Failed to probe collection %s", box.id)
+						null
+					}
+				}
+			}.awaitAll().filterNotNull()
+			offset = end
+		}
+		ensureActive()
+		_state.update {
+			it.copy(
+				loading = false,
+				libraryId = libraryId,
+				collections = if (start == 0) matches else it.collections + matches,
+				collectionOffset = offset,
+				collectionsHaveMore = offset < boxes.size,
+				loadedViews = it.loadedViews + CinemaView.Collections,
 			)
-			val match = result.items.any { it.type == mediaType.itemKind }
-			currentCoroutineContext().ensureActive()
-			collectionMatchCache[cacheKey] = match
-			match
-		} catch (error: ApiClientException) {
-			Timber.w(error, "Failed to probe collection %s", collectionId)
-			false
 		}
 	}
 
@@ -495,7 +528,7 @@ class CinemaHomeViewModel(
 		const val HERO_TAG_LIMIT = 3
 		const val RESUME_LIMIT = 20
 		const val CATALOG_PAGE_SIZE = 60
-		const val COLLECTION_LIMIT = 200
+		const val COLLECTION_PAGE_SIZE = 24
 		const val COLLECTION_PROBE_CHUNK = 8
 		const val POSTER_IMAGE_WIDTH = 360
 		const val THUMB_IMAGE_WIDTH = 520

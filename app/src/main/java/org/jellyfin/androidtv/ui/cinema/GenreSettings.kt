@@ -110,7 +110,7 @@ internal fun GenreSettings() {
 		try {
 			if (page == Checklist.Visible) genres = withContext(Dispatchers.IO) { api.genreChoices() }
 			else boxes = withContext(Dispatchers.IO) {
-				api.genrePages(setOf(BaseItemKind.BOX_SET)).associate { it.id.toString() to it.cinemaTitle }
+				api.genreBoxSets().associate { it.id.toString() to it.cinemaTitle }
 			}
 		} catch (error: ApiClientException) {
 			Timber.w(error, "Loading genre choices failed")

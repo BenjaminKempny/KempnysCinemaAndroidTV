@@ -55,6 +55,10 @@ PATH, then use the Gradle wrapper (`./gradlew`) to build the project with the `a
 The task will create an APK file in the `/app/build/outputs/apk/debug` directory. This APK file uses a different app-id from our stable
 builds and can be manually installed to your device.
 
+Run `./gradlew :app:assembleRelease -PsplitApks` to build standalone APKs for `arm64-v8a`, `armeabi-v7a`, `x86` and `x86_64`
+in `app/build/outputs/apk/release/`. Install the APK matching the device's Android ABI, or use the universal APK if unsure.
+The packaged UI languages are English (default) and German. Audio and subtitle languages are unaffected.
+
 ## Branching
 
 The `master` branch is the primary development branch and the target for all pull requests. It is **unstable** and may contain breaking

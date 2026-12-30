@@ -13,6 +13,21 @@ import coil3.request.crossfade
 import org.koin.compose.koinInject
 import timber.log.Timber
 
+private val imageWidth = Regex("""([?&](?:fillWidth|maxWidth)=)(360|420|480|520|960|1440|1600)(?=&|$)""", RegexOption.IGNORE_CASE)
+
+internal fun performanceImageUrl(url: String): String {
+	if (!url.contains("/Images/", ignoreCase = true)) return url
+	return imageWidth.replace(url) { match ->
+		val width = when (match.groupValues[2]) {
+			"360", "420" -> 240
+			"480", "520" -> 360
+			"960" -> 720
+			else -> 1280
+		}
+		match.groupValues[1] + width
+	}
+}
+
 /**
  * Every cinema screen loads its artwork through this composable.
  *
@@ -38,9 +53,10 @@ fun CinemaAsyncImage(
 	val imageLoader = koinInject<ImageLoader>()
 	val context = LocalContext.current
 	val reducedMotion = rememberReducedMotion()
-	val request = remember(context, model, reducedMotion) {
+	val performanceMode = LocalCinemaPerformanceMode.current
+	val request = remember(context, model, reducedMotion, performanceMode) {
 		ImageRequest.Builder(context)
-			.data(model)
+			.data(if (performanceMode) model?.let(::performanceImageUrl) else model)
 			.crossfade(if (reducedMotion) 0 else CinemaMotion.ImageCrossfadeDuration)
 			.build()
 	}

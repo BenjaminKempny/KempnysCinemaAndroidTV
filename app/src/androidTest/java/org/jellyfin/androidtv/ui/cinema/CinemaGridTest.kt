@@ -41,7 +41,7 @@ class CinemaGridTest {
 			BaseItemDto(id = UUID(0, it), type = BaseItemKind.MOVIE, name = "Film $it", genres = listOf("Drama", "Western"))
 		}
 		val box = GenreCollection(UUID(0, 3), "Saga", films.map { it.id }.toSet())
-		val index = GenreIndex(films, CinemaMediaType.Movies, listOf(box), GenreOptions())
+		val index = GenreIndex(films.map(::GenreTitle), CinemaMediaType.Movies, listOf(box), GenreOptions())
 		val view = mutableStateOf(CinemaView.Collections)
 		compose.setContent {
 			ProvideCinemaFocusMemory(remember { CinemaFocusMemory() }) {

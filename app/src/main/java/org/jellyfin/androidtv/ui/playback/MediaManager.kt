@@ -24,12 +24,11 @@ interface MediaManager {
 	fun removeFromAudioQueue(entry: QueueEntry)
 	val isPlayingAudio: Boolean
 	fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean)
-	fun playFrom(entry: QueueEntry): Boolean
+	fun playFrom(entry: QueueEntry)
 	fun shuffleAudioQueue()
-	fun hasNextAudioItem(): Boolean
 	fun hasPrevAudioItem(): Boolean
-	fun nextAudioItem(): Int
-	fun prevAudioItem(): Int
+	fun nextAudioItem()
+	fun prevAudioItem()
 	fun stopAudio(releasePlayer: Boolean)
 	fun togglePlayPause()
 	fun fastForward()

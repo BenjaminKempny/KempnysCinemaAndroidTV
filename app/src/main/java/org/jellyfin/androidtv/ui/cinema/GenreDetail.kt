@@ -98,7 +98,7 @@ internal fun GenreDetail(
 									"genre-card-${card.id}",
 								) {
 									if (card.parts.size > 1) expanded = card.id.toString()
-									else actions.onOpenItem(card.parts.single())
+									else actions.onOpenItem(card.parts.single().asItem())
 								}
 							}
 						}
@@ -130,11 +130,11 @@ private fun GenreHighlights(category: GenreCategory, rail: FocusRequester, open:
 			GenreTile(
 				title = item.cinemaTitle,
 				subtitle = stringResource(if (item.startedProgress != null) R.string.lbl_continue_watching else R.string.genre_pick),
-				image = item.cinemaBackdropUrl(api, 960),
+				image = remember(item, api) { item.asItem().cinemaBackdropUrl(api, 960) },
 				modifier = Modifier.weight(if (i == 0) 1.4f else 1f).heightIn(min = 144.dp)
 					.railOnLeft(rail, i == 0).then(cinemaRestoreFocus(focus)),
 				progress = item.startedProgress,
-				onClick = rememberCinemaOpenAction(focus) { open(item) },
+				onClick = rememberCinemaOpenAction(focus) { open(item.asItem()) },
 			)
 		}
 	}
@@ -153,7 +153,7 @@ private fun GenrePoster(
 	Box(modifier.padding(top = 10.dp, end = 10.dp)) {
 		for (layer in minOf(2, card.parts.lastIndex) downTo 1) {
 			CinemaAsyncImage(
-				posterUrl(card.parts[layer]), null,
+				posterUrl(remember(card.parts[layer]) { card.parts[layer].asItem() }), null,
 				Modifier.offset((layer * 5).dp, (-layer * 5).dp).fillMaxWidth()
 					.aspectRatio(CinemaDimens.PosterAspect).clip(CinemaDimens.CardShape).background(CinemaColors.BorderStrong),
 			)
@@ -161,7 +161,7 @@ private fun GenrePoster(
 		GenreTile(
 			title = card.title,
 			subtitle = if (stack) genreCount(card.parts.size) else item.productionYear?.toString().orEmpty(),
-			image = posterUrl(item),
+			image = posterUrl(remember(item) { item.asItem() }),
 			modifier = Modifier.fillMaxWidth().then(cinemaRestoreFocus(focus)),
 			poster = true,
 			progress = if (stack) null else item.startedProgress,
@@ -197,7 +197,7 @@ private fun CollectionPanel(
 						GenreCard(item.id, item.cinemaTitle, listOf(item)), posterUrl,
 						Modifier.width(178.dp).then(if (i == initial) Modifier.focusRequester(first) else Modifier),
 						"genre-part-${item.id}",
-					) { open(item) }
+					) { open(item.asItem()) }
 				}
 			}
 		}

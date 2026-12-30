@@ -11,6 +11,19 @@ android {
 	namespace = "org.jellyfin.androidtv"
 	compileSdk = libs.versions.android.compileSdk.get().toInt()
 
+	androidResources {
+		localeFilters += listOf("de", "en")
+	}
+
+	splits {
+		abi {
+			isEnable = providers.gradleProperty("splitApks").isPresent
+			reset()
+			include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+			isUniversalApk = true
+		}
+	}
+
 	defaultConfig {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
@@ -203,7 +216,6 @@ dependencies {
 	implementation(libs.androidx.cardview)
 	implementation(libs.androidx.startup)
 	implementation(libs.bundles.androidx.compose)
-	implementation(libs.accompanist.permissions)
 
 	// Dependency Injection
 	implementation(libs.bundles.koin)

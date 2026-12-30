@@ -224,7 +224,8 @@ public class AudioNowPlayingFragment extends Fragment {
     }
 
     protected void addQueue() {
-        mQueueRow = new ListRow(new HeaderItem(getString(R.string.current_queue)), new AudioQueueBaseRowAdapter(playbackManager.getValue(), LifecycleOwnerKt.getLifecycleScope(this)));
+        mQueueRow = new ListRow(new HeaderItem(getString(R.string.current_queue)), new AudioQueueBaseRowAdapter(
+                playbackManager.getValue(), LifecycleOwnerKt.getLifecycleScope(getViewLifecycleOwner()), mNextButton::setEnabled));
         mRowsAdapter.add(mQueueRow);
     }
 
@@ -327,7 +328,6 @@ public class AudioNowPlayingFragment extends Fragment {
                 }
                 mRepeatButton.setActivated(mediaManager.getValue().isRepeatMode());
                 mPrevButton.setEnabled(mediaManager.getValue().hasPrevAudioItem());
-                mNextButton.setEnabled(mediaManager.getValue().hasNextAudioItem());
                 mShuffleButton.setEnabled(mediaManager.getValue().getCurrentAudioQueueSize() > 1);
                 mShuffleButton.setActivated(mediaManager.getValue().isShuffleMode());
                 if (mBaseItem != null) {

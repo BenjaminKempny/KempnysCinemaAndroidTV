@@ -1,8 +1,10 @@
 package org.jellyfin.androidtv.preference
 
-import kotlinx.coroutines.runBlocking
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import org.jellyfin.sdk.api.client.ApiClient
-import kotlin.collections.set
+import java.util.function.Consumer
 
 /**
  * Repository to access special preference stores.
@@ -14,14 +16,13 @@ class PreferencesRepository(
 ) {
 	private val libraryPreferences = mutableMapOf<String, LibraryPreferences>()
 
-	fun getLibraryPreferences(preferencesId: String): LibraryPreferences {
-		val store = libraryPreferences[preferencesId] ?: LibraryPreferences(preferencesId, api)
+	fun loadLibraryPreferences(owner: LifecycleOwner, preferencesId: String, onLoaded: Consumer<LibraryPreferences>) {
+		owner.lifecycleScope.launch { onLoaded.accept(loadLibraryPreferences(preferencesId)) }
+	}
 
-		libraryPreferences[preferencesId] = store
-
-		// FIXME: Make [getLibraryPreferences] suspended when usages are converted to Kotlin
-		if (store.shouldUpdate) runBlocking { store.update() }
-
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences {
+		val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
+		if (store.shouldUpdate) store.update()
 		return store
 	}
 

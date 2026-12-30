@@ -10,7 +10,6 @@ enum class QueryType {
 	SimilarMovies,
 	StaticPeople,
 	StaticChapters,
-	Search,
 	Specials,
 	AdditionalParts,
 	Trailers,

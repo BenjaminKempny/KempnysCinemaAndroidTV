@@ -23,13 +23,134 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import java.util.UUID
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlin.io.path.createTempDirectory
 
 class CinemaLibraryTests : FunSpec({
 	val store = ViewModelStore()
 	afterTest { store.clear() }
+
+	test("a slow resume request does not hold back the catalog or trigger a duplicate resume on start") {
+		val release = CompletableDeferred<Unit>()
+		val movie = libraryItem(1, BaseItemKind.MOVIE)
+		val resumes = ConcurrentLinkedQueue<Unit>()
+		val api = LibraryTestApi { path, _ ->
+			if (path == "/UserItems/Resume") {
+				resumes.add(Unit)
+				release.await()
+			}
+			libraryResponse(listOf(movie))
+		}
+		val vm = CinemaHomeViewModel(api, libraryViews())
+		store.put("home", vm)
+		try {
+			withTimeout(5_000) { vm.state.first { it.catalog == listOf(movie) } }.loading shouldBe true
+			vm.refreshContinueWatching()
+		} finally {
+			release.complete(Unit)
+		}
+		withTimeout(5_000) { vm.state.first { !it.loading } }
+		resumes.size shouldBe 1
+	}
+
+	test("collection scrolling only probes the next batch and preserves results across media switches") {
+		val boxes = (1..39).map { libraryItem(it, BaseItemKind.BOX_SET) }
+		val probes = ConcurrentLinkedQueue<Any?>()
+		val api = LibraryTestApi { _, query ->
+			when {
+				query["includeItemTypes"] == setOf(BaseItemKind.BOX_SET) -> libraryResponse(boxes)
+				query["parentId"] != null -> {
+					probes.add(query["parentId"])
+					libraryResponse(listOf(libraryItem(100, BaseItemKind.MOVIE)))
+				}
+				else -> libraryResponse(emptyList())
+			}
+		}
+		val vm = CinemaHomeViewModel(api, libraryViews())
+		store.put("home", vm)
+		vm.setView(CinemaView.Collections)
+		val first = withTimeout(5_000) { vm.state.first { !it.loading } }
+		first.collections shouldBe boxes.take(24)
+		probes.size shouldBe 24
+		vm.loadNextCatalogPage()
+		withTimeout(5_000) { vm.state.first { !it.loading } }.collections shouldBe boxes
+		probes.size shouldBe 39
+		vm.setMediaType(CinemaMediaType.Shows)
+		withTimeout(5_000) { vm.state.first { !it.loading } }.collections shouldBe emptyList()
+		vm.setMediaType(CinemaMediaType.Movies)
+		withTimeout(5_000) { vm.state.first { !it.loading } }.collections shouldBe first.collections
+		probes.size shouldBe 78
+	}
+
+	test("show genres fetch only selected boxes and reuse membership and titles from disk") {
+		val boxes = (1..3).map { libraryItem(it, BaseItemKind.BOX_SET) }
+		val show = libraryItem(4, BaseItemKind.SERIES)
+		val options = GenreOptions(categories = setOf(boxes.last().id.toString()))
+		val requests = ConcurrentLinkedQueue<Map<String, Any?>>()
+		val api = LibraryTestApi { _, query ->
+			if (query["includeItemTypes"] == setOf(BaseItemKind.BOX_SET)) libraryResponse(boxes)
+			else {
+				requests.add(query)
+				libraryResponse(listOf(show))
+			}
+		}
+		val dir = createTempDirectory("cinema-cache").toFile()
+		val cache = CinemaCache(dir)
+		try {
+			repeat(2) {
+				val data = GenreData(api, cache)
+				data.library(null, CinemaMediaType.Shows).single().asItem() shouldBe show
+				data.collections(CinemaMediaType.Shows, options).single().members shouldBe setOf(show.id)
+				data.contains(boxes.last().id, CinemaMediaType.Shows) shouldBe true
+			}
+			requests.map { it["parentId"] } shouldBe listOf(null, boxes.last().id)
+			cache.invalidate()
+			GenreData(api, cache).library(null, CinemaMediaType.Shows)
+			requests.size shouldBe 3
+		} finally {
+			cache.invalidate()
+			dir.delete()
+		}
+	}
+
+	test("cached home preview is replaced by fresh data and never restored for another account") {
+		val dir = createTempDirectory("cinema-preview").toFile()
+		val cache = CinemaCache(dir)
+		val old = libraryItem(1, BaseItemKind.MOVIE)
+		val fresh = libraryItem(2, BaseItemKind.MOVIE)
+		val release = CompletableDeferred<Unit>()
+		val api = LibraryTestApi { _, _ ->
+			release.await()
+			libraryResponse(listOf(fresh))
+		}
+		try {
+			cache.write("home-null-Movies-Name", HomePreview(listOf(old), emptyList(), listOf(old)))
+			val vm = CinemaHomeViewModel(api, libraryViews(), dir)
+			store.put("home", vm)
+			vm.configureGenres("first", GenreOptions())
+			withTimeout(5_000) { vm.state.first { it.catalog == listOf(old) } }.loading shouldBe true
+			vm.configureGenres("second", GenreOptions())
+			vm.state.value.catalog shouldBe emptyList()
+			release.complete(Unit)
+			withTimeout(5_000) { vm.state.first { !it.loading } }.catalog shouldBe listOf(fresh)
+		} finally {
+			release.complete(Unit)
+			cache.invalidate()
+			dir.delete()
+		}
+	}
+
+	test("performance mode reduces only Jellyfin artwork dimensions and preserves image tags") {
+		val api = LibraryTestApi { _, _ -> error("Generating image URLs must not access the network") }
+		val item = libraryItem(10, BaseItemKind.MOVIE).copy(imageTags = mapOf(ImageType.PRIMARY to "360"))
+		performanceImageUrl(item.cinemaPosterUrl(api, 360)!!) shouldBe item.cinemaPosterUrl(api, 240)
+		performanceImageUrl(item.cinemaThumbUrl(api, 520)!!) shouldBe item.cinemaThumbUrl(api, 360)
+		performanceImageUrl(item.cinemaBackdropUrl(api, 1600)!!) shouldBe item.cinemaBackdropUrl(api, 1280)
+		performanceImageUrl("https://cinema.example/file?fillWidth=360") shouldBe "https://cinema.example/file?fillWidth=360"
+	}
 
 	test("genres page the catalog, box sets and members once and reuse them when preferences change") {
 		val films = (1..3).map { libraryItem(it, BaseItemKind.MOVIE).copy(genres = listOf("Drama")) }

@@ -106,7 +106,7 @@ internal fun genreBrowser(
 						val api = koinInject<ApiClient>()
 						val image = remember(category.backdrop, cell.width, api) {
 							category.backdrop?.let { art ->
-								art.item.itemBackdropImages[art.index].getUrl(api, maxWidth = 480 * cell.width)
+								art.item.asItem().itemBackdropImages[art.index].getUrl(api, maxWidth = 480 * cell.width)
 							}
 						}
 						GenreTile(

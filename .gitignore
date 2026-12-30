@@ -7,6 +7,8 @@ local.properties
 .kotlin/
 build/
 captures/
+/app/debug/
+/app/release/
 /gradle/gradle-daemon-jvm.properties
 
 # ScreenDiceNSpice secrets

@@ -627,10 +627,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
             case Trailers:
                 ItemRowAdapterHelperKt.retrieveTrailers(this, api.getValue(), mTrailersQuery);
                 break;
-            case Search:
-                loadStaticItems();
-                addToParentIfResultsReceived();
-                break;
             case Artists:
                 ItemRowAdapterHelperKt.retrieveArtists(this, api.getValue(), mArtistsQuery, 0, chunkSize);
                 break;
@@ -690,12 +686,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         }
 
         notifyRetrieveFinished();
-    }
-
-    private void addToParentIfResultsReceived() {
-        if (itemsLoaded > 0 && mParent != null) {
-            mParent.add(mRow);
-        }
     }
 
     private void retrieveAudioPlaylists(final GetItemsRequest query) {

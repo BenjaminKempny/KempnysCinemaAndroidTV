@@ -9,7 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jellyfin.androidtv.integration.dream.visibleInScreensaver
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
@@ -148,8 +149,16 @@ class RewriteMediaManager(
 		if (playbackManager.state.playState.value != PlayState.PLAYING) playbackManager.state.play()
 	}
 
-	override fun removeFromAudioQueue(entry: QueueEntry) {
-		runBlocking { playbackManager.queue.removeEntry(entry) }
+	private val queueLock = Mutex()
+
+	private fun queueCommand(command: suspend () -> Unit) {
+		ProcessLifecycleOwner.get().lifecycleScope.launch {
+			queueLock.withLock { command() }
+		}
+	}
+
+	override fun removeFromAudioQueue(entry: QueueEntry) = queueCommand {
+		playbackManager.queue.removeEntry(entry)
 	}
 
 	override val isPlayingAudio: Boolean
@@ -167,9 +176,8 @@ class RewriteMediaManager(
 		}
 	}
 
-	override fun playFrom(entry: QueueEntry): Boolean {
-		val index = playbackManager.queue.indexOf(entry) ?: return false
-		return runBlocking { playbackManager.queue.setIndex(index) != null }
+	override fun playFrom(entry: QueueEntry) = queueCommand {
+		playbackManager.queue.indexOf(entry)?.let { playbackManager.queue.setIndex(it) }
 	}
 
 	override fun shuffleAudioQueue() {
@@ -181,24 +189,16 @@ class RewriteMediaManager(
 		playbackManager.state.setPlaybackOrder(newMode)
 	}
 
-	override fun hasNextAudioItem(): Boolean = runBlocking {
-		playbackManager.queue.peekNext() != null
-	}
-
 	override fun hasPrevAudioItem(): Boolean = playbackManager.queue.entryIndex.value > 0
 
-	override fun nextAudioItem(): Int {
-		runBlocking { playbackManager.queue.next() }
+	override fun nextAudioItem() = queueCommand {
+		playbackManager.queue.next()
 		notifyListeners { onQueueStatusChanged(hasAudioQueueItems()) }
-
-		return playbackManager.queue.entryIndex.value
 	}
 
-	override fun prevAudioItem(): Int {
-		runBlocking { playbackManager.queue.previous() }
+	override fun prevAudioItem() = queueCommand {
+		playbackManager.queue.previous()
 		notifyListeners { onQueueStatusChanged(hasAudioQueueItems()) }
-
-		return playbackManager.queue.entryIndex.value
 	}
 
 	override fun stopAudio(releasePlayer: Boolean) {

@@ -235,9 +235,7 @@ fun CinemaHomeScreen(
 		}
 	}
 
-	// Infinite scroll — load the next page once the user actually approaches the end of
-	// the catalog. Guarded by `catalogHasMore` so it stays idle until there is a catalog
-	// and stops once everything is loaded.
+	// Only fetch more catalog items or probe more collections near the end of the list.
 	val shouldLoadMore by remember {
 		derivedStateOf {
 			val info = listState.layoutInfo
@@ -246,8 +244,13 @@ fun CinemaHomeScreen(
 		}
 	}
 
-	LaunchedEffect(shouldLoadMore, state.view, state.catalogHasMore, state.catalog.size, state.loading, secondaryContent == null) {
-		if (secondaryContent == null && shouldLoadMore && !state.loading && state.view == CinemaView.All && state.catalogHasMore) {
+	val hasMore = when (state.view) {
+		CinemaView.All -> state.catalogHasMore
+		CinemaView.Collections -> state.collectionsHaveMore
+		CinemaView.Genres -> false
+	}
+	LaunchedEffect(shouldLoadMore, state.view, hasMore, state.catalog.size, state.collectionOffset, state.loading, secondaryContent == null) {
+		if (secondaryContent == null && shouldLoadMore && !state.loading && hasMore) {
 			onLoadNextPage()
 		}
 	}

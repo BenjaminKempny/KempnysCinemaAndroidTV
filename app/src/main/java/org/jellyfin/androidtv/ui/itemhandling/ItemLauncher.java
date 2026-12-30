@@ -2,14 +2,9 @@ package org.jellyfin.androidtv.ui.itemhandling;
 
 import android.content.Context;
 
-import androidx.annotation.Nullable;
-
 import org.jellyfin.androidtv.constant.LiveTvOption;
-import org.jellyfin.androidtv.constant.QueryType;
 import org.jellyfin.androidtv.data.model.ChapterItemInfo;
-import org.jellyfin.androidtv.preference.LibraryPreferences;
 import org.jellyfin.androidtv.preference.PreferencesRepository;
-import org.jellyfin.androidtv.ui.navigation.Destination;
 import org.jellyfin.androidtv.ui.navigation.Destinations;
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository;
 import org.jellyfin.androidtv.ui.playback.MediaManager;
@@ -21,11 +16,9 @@ import org.jellyfin.androidtv.util.apiclient.Response;
 import org.jellyfin.androidtv.util.sdk.compat.JavaCompat;
 import org.jellyfin.sdk.model.api.BaseItemDto;
 import org.jellyfin.sdk.model.api.BaseItemKind;
-import org.jellyfin.sdk.model.api.CollectionType;
 import org.koin.java.KoinJavaComponent;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 import kotlin.Lazy;
@@ -37,34 +30,6 @@ public class ItemLauncher {
     private final Lazy<MediaManager> mediaManager = KoinJavaComponent.<MediaManager>inject(MediaManager.class);
     private final Lazy<PlaybackLauncher> playbackLauncher = KoinJavaComponent.<PlaybackLauncher>inject(PlaybackLauncher.class);
     private final Lazy<PlaybackHelper> playbackHelper = KoinJavaComponent.<PlaybackHelper>inject(PlaybackHelper.class);
-
-    public void launchUserView(@Nullable final BaseItemDto baseItem) {
-        Timber.d("**** Collection type: %s", baseItem.getCollectionType());
-
-        Destination destination = getUserViewDestination(baseItem);
-
-        navigationRepository.getValue().navigate(destination);
-    }
-
-    public Destination.Fragment getUserViewDestination(@Nullable final BaseItemDto baseItem) {
-        CollectionType collectionType = baseItem == null ? CollectionType.UNKNOWN : baseItem.getCollectionType();
-        if (collectionType == null) collectionType = CollectionType.UNKNOWN;
-
-        switch (collectionType) {
-            case MOVIES:
-            case TVSHOWS:
-                LibraryPreferences displayPreferences = preferencesRepository.getValue().getLibraryPreferences(baseItem.getDisplayPreferencesId());
-                boolean enableSmartScreen = displayPreferences.get(LibraryPreferences.Companion.getEnableSmartScreen());
-
-                if (!enableSmartScreen) return Destinations.INSTANCE.libraryBrowser(baseItem, null);
-                else return Destinations.INSTANCE.librarySmartScreen(baseItem);
-            case MUSIC:
-            case LIVETV:
-                return Destinations.INSTANCE.librarySmartScreen(baseItem);
-            default:
-                return Destinations.INSTANCE.libraryBrowser(baseItem, null);
-        }
-    }
 
     public void launch(final BaseRowItem rowItem, MutableObjectAdapter<Object> adapter, final Context context) {
         switch (rowItem.getBaseRowType()) {
@@ -80,7 +45,7 @@ public class ItemLauncher {
                 switch (baseItem.getType()) {
                     case USER_VIEW:
                     case COLLECTION_FOLDER:
-                        launchUserView(baseItem);
+                        ItemLauncherHelper.launchUserView(context, baseItem, preferencesRepository.getValue(), navigationRepository.getValue());
                         return;
                     case SERIES:
                     case MUSIC_ARTIST:
@@ -102,8 +67,6 @@ public class ItemLauncher {
                         } else if (mediaManager.getValue().hasAudioQueueItems() && rowItem instanceof AudioQueueBaseRowItem && adapter.indexOf(rowItem) < mediaManager.getValue().getCurrentAudioQueueSize()) {
                             Timber.d("playing audio queue item");
                             mediaManager.getValue().playFrom(((AudioQueueBaseRowItem) rowItem).getQueueEntry());
-                        } else if (adapter instanceof ItemRowAdapter && ((ItemRowAdapter)adapter).getQueryType() == QueryType.Search) {
-                            playbackLauncher.getValue().launch(context, Arrays.asList(rowItem.getBaseItem()));
                         } else {
                             Timber.d("playing audio item");
                             List<BaseItemDto> audioItemsAsList = new ArrayList<>();

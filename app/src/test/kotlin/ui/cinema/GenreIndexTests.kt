@@ -7,10 +7,10 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 
 class GenreIndexTests : FunSpec({
-	fun movie(id: Long, year: Int?, vararg genres: String) = BaseItemDto(
+	fun movie(id: Long, year: Int?, vararg genres: String) = GenreTitle(BaseItemDto(
 		id = UUID(0, id), type = BaseItemKind.MOVIE, name = "Film $id", productionYear = year,
 		genres = genres.toList(), backdropImageTags = listOf("image$id"),
-	)
+	))
 	val a = movie(1, 2009, "Hidden", "Drama", "Drama").copy(runTimeTicks = 90L * 600_000_000, communityRating = 8f)
 	val b = movie(2, 2000, "Drama").copy(runTimeTicks = a.runTimeTicks!! + 1, communityRating = 7.9f)
 	val c = movie(3, 2010, "Comedy")

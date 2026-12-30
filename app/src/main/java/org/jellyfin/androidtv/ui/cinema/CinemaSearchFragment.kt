@@ -35,13 +35,6 @@ class CinemaSearchFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val playbackLauncher by inject<PlaybackLauncher>()
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
-		arguments?.getString(ARGUMENT_QUERY)
-			?.takeIf { it.isNotBlank() }
-			?.let(viewModel::searchImmediately)
-	}
-
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
