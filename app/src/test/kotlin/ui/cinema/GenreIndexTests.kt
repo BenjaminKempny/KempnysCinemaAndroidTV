@@ -1,0 +1,87 @@
+package org.jellyfin.androidtv.ui.cinema
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import java.util.UUID
+
+class GenreIndexTests : FunSpec({
+	fun movie(id: Long, year: Int?, vararg genres: String) = BaseItemDto(
+		id = UUID(0, id), type = BaseItemKind.MOVIE, name = "Film $id", productionYear = year,
+		genres = genres.toList(), backdropImageTags = listOf("image$id"),
+	)
+	val a = movie(1, 2009, "Hidden", "Drama", "Drama").copy(runTimeTicks = 90L * 600_000_000, communityRating = 8f)
+	val b = movie(2, 2000, "Drama").copy(runTimeTicks = a.runTimeTicks!! + 1, communityRating = 7.9f)
+	val c = movie(3, 2010, "Comedy")
+	val d = movie(4, null, "Comedy")
+	val small = GenreCollection(UUID(1, 1), "Saga", setOf(a.id, b.id))
+	val large = GenreCollection(UUID(1, 2), "Library", setOf(b.id, c.id, a.id))
+
+	test("decades use the production year and visible categories alone reserve unique artwork") {
+		val index = GenreIndex(listOf(a, b, c, d), CinemaMediaType.Movies, emptyList(), GenreOptions(hidden = setOf("Hidden")))
+		val categories = index.categories
+		categories.take(2).map { it.name } shouldBe listOf("2010", "2000")
+		categories[1].titles shouldBe listOf(a, b)
+		categories.drop(2).map { it.titles.size } shouldBe listOf(2, 2, 1, 1)
+		categories.single { it.key.kind == GenreKind.Short }.titles shouldBe listOf(a)
+		categories.single { it.key.kind == GenreKind.Rated }.titles shouldBe listOf(a)
+		categories.mapNotNull { it.backdrop?.item?.id }.sorted() shouldBe listOf(a.id, b.id, c.id, d.id)
+		val visible = GenreIndex(listOf(a.copy(communityRating = null, runTimeTicks = null)), CinemaMediaType.Movies,
+			emptyList(), GenreOptions(decades = false, hidden = setOf("Hidden"))).categories.single()
+		visible.name shouldBe "Drama"
+		visible.backdrop?.item?.id shouldBe a.id
+	}
+
+	test("smallest enabled set wins globally, singletons stay individual and parts are chronological") {
+		val index = GenreIndex(listOf(a, b, c, d), CinemaMediaType.Movies, listOf(large, small), GenreOptions())
+		val drama = index.cardsFor(index.categories.single { it.name == "Drama" })
+		drama.single() shouldBe GenreCard(small.id, "Saga", listOf(b, a))
+		index.cardsFor(index.categories.single { it.name == "Comedy" }).map { it.id } shouldBe listOf(c.id, d.id)
+		val solo = index.categories.single { it.key.kind == GenreKind.Rated }
+		index.cardsFor(solo).single().id shouldBe a.id
+	}
+
+	test("category sets never group, outside-library members disappear and disabled groups stay split") {
+		val options = GenreOptions(categories = setOf(large.id.toString()), ungrouped = setOf(small.id.toString()))
+		val index = GenreIndex(listOf(a, b), CinemaMediaType.Movies, listOf(large, small), options)
+		val category = index.categories.single { it.key.kind == GenreKind.Collection }
+		index.cardsFor(category).map { it.id } shouldBe listOf(a.id, b.id)
+	}
+
+	test("shows use the 30 minute boundary and never form stacks") {
+		val shows = listOf(a, b, c).mapIndexed { i, item ->
+			item.copy(type = BaseItemKind.SERIES, runTimeTicks = if (i == 2) null else 30L * 600_000_000 + i)
+		}
+		val index = GenreIndex(shows, CinemaMediaType.Shows, listOf(small, large), GenreOptions(categories = setOf(large.id.toString())))
+		index.categories.single { it.key.kind == GenreKind.Short }.titles shouldBe shows.take(1)
+		index.cardsFor(index.categories.single { it.key.kind == GenreKind.Collection }).size shouldBe 3
+	}
+
+	test("all bands cover each cell exactly once, with a contiguous leading decade cluster") {
+		for (columns in 4..6) for (n in 0..15) for (others in 0..35) {
+			val counts = List(n) { if (it == n / 2) 99 else 1 }
+			val bands = bentoLayout(columns, counts, others)
+			val cells = bands.flatten()
+			cells.map { it.index }.sorted() shouldBe (0 until n + others).toList()
+			cells.filter { it.index < n }.map { it.index } shouldBe counts.indices.toList()
+			if (n > 0) {
+				val biggest = cells.single { it.index == n / 2 }
+				biggest.height shouldBe 2
+				(biggest.width >= 2) shouldBe true
+			}
+			for (band in bands) {
+				val occupancy = IntArray(columns * band.maxOf { it.y + it.height })
+				for (cell in band) {
+					for (y in cell.y until cell.y + cell.height) for (x in cell.x until cell.x + cell.width) {
+						occupancy[y * columns + x]++
+					}
+					if (cell.index < n && band.any { it.index >= n }) {
+						(cell.x + cell.width <= columns / 2) shouldBe true
+					}
+				}
+				occupancy.all { it == 1 } shouldBe true
+			}
+		}
+	}
+})

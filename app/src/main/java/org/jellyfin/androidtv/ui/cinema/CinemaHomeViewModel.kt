@@ -16,8 +16,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.sdk.api.client.ApiClient
@@ -29,7 +27,6 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
@@ -52,12 +49,6 @@ enum class CinemaSort(val sortBy: ItemSortBy, val sortOrder: SortOrder) {
 	Year(ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING),
 }
 
-/** One horizontal genre rail. */
-data class CinemaGenreRow(
-	val name: String,
-	val items: List<BaseItemDto>,
-)
-
 data class CinemaHomeState(
 	val mediaType: CinemaMediaType = CinemaMediaType.Movies,
 	val view: CinemaView = CinemaView.All,
@@ -69,7 +60,8 @@ data class CinemaHomeState(
 	val catalogTotal: Int = 0,
 	val catalogLoadingMore: Boolean = false,
 	val collections: List<BaseItemDto> = emptyList(),
-	val genreRows: List<CinemaGenreRow> = emptyList(),
+	val genres: GenreIndex? = null,
+	val genreError: Boolean = false,
 	val libraryId: UUID? = null,
 	/** Explicit completion markers: an empty response is also a successfully loaded view. */
 	val loadedViews: Set<CinemaView> = emptySet(),
@@ -93,6 +85,18 @@ class CinemaHomeViewModel(
 	private var loadJob: Job? = null
 	private var pageJob: Job? = null
 	private val collectionMatchCache = ConcurrentHashMap<Pair<UUID, CinemaMediaType>, Boolean>()
+	private var genreData = GenreData(api)
+	private var genreAccount: String? = null
+	private var genreOptions = GenreOptions()
+
+	internal fun configureGenres(account: String?, options: GenreOptions) {
+		if (account == genreAccount && genreOptions == options) return
+		if (account != genreAccount) genreData = GenreData(api)
+		genreAccount = account
+		genreOptions = options
+		_state.update { it.copy(genres = null, loadedViews = it.loadedViews - CinemaView.Genres) }
+		if (state.value.view == CinemaView.Genres) load(force = false)
+	}
 
 	init {
 		load(force = true)
@@ -119,7 +123,10 @@ class CinemaHomeViewModel(
 		load(force = false)
 	}
 
-	fun refresh() = load(force = true)
+	fun refresh() {
+		genreData = GenreData(api)
+		load(force = true)
+	}
 
 	/**
 	 * Refreshes only the Continue Watching row. Called when returning from playback or a
@@ -161,6 +168,8 @@ class CinemaHomeViewModel(
 		val snapshot = _state.value
 		if (!snapshot.loading) return
 
+		val data = genreData
+		val options = genreOptions
 		loadJob = viewModelScope.launch(Dispatchers.IO) {
 			try {
 				val libraryId = resolveLibraryId(snapshot.mediaType)
@@ -211,13 +220,22 @@ class CinemaHomeViewModel(
 					}
 
 					CinemaView.Genres -> {
-						val rows = loadGenreRows(libraryId, snapshot.mediaType)
+						val titles = data.library(libraryId, snapshot.mediaType)
+						val preload = titles.isNotEmpty() && (snapshot.mediaType == CinemaMediaType.Movies || options.categories.isNotEmpty())
+						val preview = GenreIndex(titles, snapshot.mediaType, emptyList(), options)
+						if (preload) {
+							ensureActive()
+							_state.update { it.copy(libraryId = libraryId, genres = preview, genreError = false) }
+						}
+						val sets = if (preload) data.collections(snapshot.mediaType) else emptyList()
+						val index = if (sets.isEmpty()) preview else GenreIndex(titles, snapshot.mediaType, sets, options)
 						ensureActive()
 						_state.update {
 							it.copy(
 								loading = false,
 								libraryId = libraryId,
-								genreRows = rows,
+								genres = index,
+								genreError = false,
 								loadedViews = it.loadedViews + CinemaView.Genres,
 							)
 						}
@@ -226,7 +244,11 @@ class CinemaHomeViewModel(
 			} catch (error: ApiClientException) {
 				ensureActive()
 				Timber.w(error, "Failed to load cinema home")
-				_state.update { it.copy(loading = false) }
+				_state.update { it.copy(loading = false, genreError = snapshot.view == CinemaView.Genres) }
+			} catch (error: java.io.IOException) {
+				ensureActive()
+				Timber.w(error, "Failed to read cinema library")
+				_state.update { it.copy(loading = false, genreError = snapshot.view == CinemaView.Genres) }
 			}
 		}
 	}
@@ -421,62 +443,6 @@ class CinemaHomeViewModel(
 	}
 
 	/**
-	 * Genre rails: at most 12 genres, 20 items each, sorted by premiere date descending
-	 * (web: `genreRows.ts:24-25`).
-	 */
-	private suspend fun loadGenreRows(libraryId: UUID?, mediaType: CinemaMediaType): List<CinemaGenreRow> = coroutineScope {
-		val genres by itemsApi.getItems(
-			parentId = libraryId,
-			includeItemTypes = setOf(mediaType.itemKind),
-			collapseBoxSetItems = false,
-			recursive = true,
-			// This sample is used only to discover genres, never to render cards.
-			fields = setOf(ItemFields.GENRES),
-			enableImages = false,
-			limit = GENRE_SAMPLE_SIZE,
-			sortBy = setOf(ItemSortBy.RANDOM),
-			enableTotalRecordCount = false,
-		)
-
-		val genreNames = genres.items
-			.flatMap { it.genres.orEmpty() }
-			.groupingBy { it }
-			.eachCount()
-			.entries
-			.sortedByDescending { it.value }
-			.take(GENRE_ROW_LIMIT)
-			.map { it.key }
-			.sorted()
-
-		val requests = Semaphore(GENRE_QUERY_CONCURRENCY)
-		genreNames.map { genre ->
-			async {
-				requests.withPermit {
-					try {
-						val result by itemsApi.getItems(
-							parentId = libraryId,
-							includeItemTypes = setOf(mediaType.itemKind),
-							collapseBoxSetItems = false,
-							recursive = true,
-							genres = listOf(genre),
-							sortBy = setOf(ItemSortBy.PREMIERE_DATE),
-							sortOrder = setOf(SortOrder.DESCENDING),
-							fields = ItemRepository.browseFields,
-							imageTypeLimit = 1,
-							limit = GENRE_ITEM_LIMIT,
-							enableTotalRecordCount = false,
-						)
-						CinemaGenreRow(genre, result.items).takeIf { it.items.isNotEmpty() }
-					} catch (error: ApiClientException) {
-						Timber.w(error, "Failed to load genre row %s", genre)
-						null
-					}
-				}
-			}
-		}.awaitAll().filterNotNull()
-	}
-
-	/**
 	 * Fetches the full item before navigating to playback, matching the web behaviour.
 	 *
 	 * The SDK reads and decodes the response body on the thread the coroutine resumes on.
@@ -531,10 +497,6 @@ class CinemaHomeViewModel(
 		const val CATALOG_PAGE_SIZE = 60
 		const val COLLECTION_LIMIT = 200
 		const val COLLECTION_PROBE_CHUNK = 8
-		const val GENRE_ROW_LIMIT = 12
-		const val GENRE_QUERY_CONCURRENCY = 4
-		const val GENRE_ITEM_LIMIT = 20
-		const val GENRE_SAMPLE_SIZE = 300
 		const val POSTER_IMAGE_WIDTH = 360
 		const val THUMB_IMAGE_WIDTH = 520
 		const val HERO_IMAGE_WIDTH = 1600

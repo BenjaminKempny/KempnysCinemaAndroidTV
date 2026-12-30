@@ -1,10 +1,12 @@
 package org.jellyfin.androidtv.ui.settings.screen
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
@@ -13,10 +15,12 @@ import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.koin.compose.koinInject
 
 @Composable
 fun SettingsMainScreen() {
 	val router = LocalRouter.current
+	val signedIn = koinInject<SessionRepository>().currentSession.collectAsState().value != null
 
 	SettingsColumn {
 		item {
@@ -42,6 +46,15 @@ fun SettingsMainScreen() {
 				headingContent = { Text(stringResource(R.string.pref_customization)) },
 				onClick = { router.push(Routes.CUSTOMIZATION) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION),
+			)
+		}
+
+		if (signedIn) item {
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_photos), contentDescription = null) },
+				headingContent = { Text(stringResource(R.string.cinema_tab_genres)) },
+				onClick = { router.push(Routes.GENRES) },
+				modifier = Modifier.focusKey(Routes.GENRES),
 			)
 		}
 

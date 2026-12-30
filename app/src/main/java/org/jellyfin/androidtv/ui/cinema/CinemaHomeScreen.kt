@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,6 +83,7 @@ data class CinemaHomeActions(
 	val onRailSelect: (CinemaRailItem) -> Unit,
 	/** Opens the "what should I watch" movie quiz. */
 	val onOpenRecommendation: () -> Unit = {},
+	val onRetryGenres: () -> Unit,
 )
 
 /**
@@ -162,6 +162,11 @@ fun CinemaHomeScreen(
 					.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
 			) {
 				BoxWithConstraints(Modifier.fillMaxSize()) {
+					// Keep the tab row mounted when selection follows D-pad focus.
+					val genreContent = if (state.view == CinemaView.Genres) {
+						genreBrowser(state, actions, posterUrl, railFocusRequester, maxWidth, listState)
+							?: return@BoxWithConstraints
+					} else null
 					// Size the whole section to the viewport, not an estimated header height.
 					val heroHeight = (
 						maxHeight - CinemaDimens.PageGutter - CinemaDimens.Overscan
@@ -180,7 +185,7 @@ fun CinemaHomeScreen(
 							top = CinemaDimens.PageGutter,
 							bottom = CinemaDimens.Overscan,
 						),
-						verticalArrangement = Arrangement.spacedBy(CinemaDimens.SectionGap),
+						verticalArrangement = Arrangement.spacedBy(if (genreContent != null) 16.dp else CinemaDimens.SectionGap),
 					) {
 						item(key = "header", contentType = "header") {
 							CinemaHeader(
@@ -197,7 +202,7 @@ fun CinemaHomeScreen(
 										}
 
 										CinemaView.Collections -> R.string.lbl_collections
-										CinemaView.Genres -> R.string.lbl_genres
+										CinemaView.Genres -> R.string.cinema_tab_genres
 									}
 								),
 							)
@@ -218,10 +223,10 @@ fun CinemaHomeScreen(
 							)
 
 							CinemaView.Collections -> collectionsView(state, actions, posterUrl, railFocusRequester)
-							CinemaView.Genres -> genresView(state, actions, posterUrl, railFocusRequester)
+							CinemaView.Genres -> genreContent?.invoke(this)
 						}
 
-						if (state.loading) {
+						if (state.loading && genreContent == null) {
 							item(key = "skeleton", contentType = "skeleton") { CinemaSkeletonRow() }
 						}
 					}
@@ -419,46 +424,6 @@ private fun LazyListScope.collectionsView(
 	)
 }
 
-private fun LazyListScope.genresView(
-	state: CinemaHomeState,
-	actions: CinemaHomeActions,
-	posterUrl: (BaseItemDto) -> String?,
-	railFocusRequester: FocusRequester?,
-) {
-	items(state.genreRows, key = { it.name }, contentType = { "genreRow" }) { row ->
-		Column(
-			modifier = Modifier.cinemaFocusSection(),
-			verticalArrangement = Arrangement.spacedBy(14.dp),
-		) {
-			CinemaSectionTitle(row.name)
-
-			CinemaRowScroll {
-				LazyRow(
-					state = rememberCinemaLazyListState("genre-${row.name}"),
-					modifier = Modifier
-						.fillMaxWidth()
-						.focusRestorer(),
-					horizontalArrangement = Arrangement.spacedBy(CinemaDimens.RowGap),
-				) {
-					itemsIndexed(row.items, key = { _, item -> item.id }, contentType = { _, _ -> "posterItem" }) { index, item ->
-						CinemaPosterCard(
-							title = item.cinemaTitle,
-							subtitle = item.cinemaSubtitle,
-							imageUrl = posterUrl(item),
-							progress = item.cinemaProgress,
-							onClick = { actions.onOpenItem(item) },
-							onLongClick = { actions.onItemMenu(item) },
-							width = CinemaDimens.RowCardWidth,
-							modifier = Modifier.railOnLeft(railFocusRequester, index == 0),
-							focusKey = "genre-${row.name}-${item.id}",
-						)
-					}
-				}
-			}
-		}
-	}
-}
-
 /** Centered teaser below "All movies" that starts the movie quiz. */
 @Composable
 private fun CinemaRecommendationEntry(
@@ -503,7 +468,7 @@ private fun CinemaRecommendationEntry(
 
 /** A7 — shimmering placeholder row shown while the first page is loading. */
 @Composable
-private fun CinemaSkeletonRow() {
+internal fun CinemaSkeletonRow() {
 	Row(horizontalArrangement = Arrangement.spacedBy(CinemaDimens.GridHorizontalGap)) {
 		repeat(SKELETON_CARDS) {
 			Box(

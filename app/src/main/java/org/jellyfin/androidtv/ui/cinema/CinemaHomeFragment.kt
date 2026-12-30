@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,10 @@ class CinemaHomeFragment : Fragment() {
 	) = content {
 		val state by viewModel.state.collectAsState()
 		var selectedRail by rememberSaveable { mutableStateOf(CinemaRailItem.Movies) }
+		val account = rememberGenreAccount()
+		LaunchedEffect(account, selectedRail) {
+			viewModel.configureGenres(account?.name, account?.read() ?: GenreOptions())
+		}
 		val searchState = rememberFragmentState()
 		val profileState = rememberFragmentState()
 		val embeddedArguments = remember { Bundle().apply { putBoolean(CINEMA_EMBEDDED, true) } }
@@ -106,6 +111,7 @@ class CinemaHomeFragment : Fragment() {
 						onItemMenu = { navigationRepository.navigate(Destinations.itemDetails(it.id, state.mediaType)) },
 						onRailSelect = { selectedRail = it; onRailSelect(it) },
 						onOpenRecommendation = { navigationRepository.navigate(Destinations.movieRecommendation) },
+						onRetryGenres = viewModel::refresh,
 					),
 					posterUrl = viewModel::posterUrl,
 					thumbUrl = viewModel::thumbUrl,

@@ -885,4 +885,24 @@
     <string name="sdns_pref_profile_env">From .env (%1$s)</string>
     <string name="sdns_pref_profiles_loading">Loading profiles…</string>
     <string name="sdns_pref_not_configured">SUPABASE_URL and SUPABASE_KEY are missing in .env</string>
+    <string name="genre_visible">Show genres</string>
+    <string name="genre_categories">Collections as genres</string>
+    <string name="genre_grouping">Group collections</string>
+    <string name="genre_used">Used as a genre</string>
+    <string name="genre_decades">Show decades as categories</string>
+    <string name="genre_all">Select all</string>
+    <string name="genre_none">None</string>
+    <string name="genre_retry">Try again</string>
+    <string name="genre_error">Could not load genres or collections.</string>
+    <string name="genre_empty">No categories available.</string>
+    <string name="genre_short">Up to 90 minutes</string>
+    <string name="genre_episodes">Episodes ≤ 30 min</string>
+    <string name="genre_rated">Top rated</string>
+    <string name="genre_decade">%1$ss</string>
+    <string name="genre_back">Back to genres</string>
+    <string name="genre_pick">Top pick</string>
+    <plurals name="genre_count">
+        <item quantity="one">%d title</item>
+        <item quantity="other">%d titles</item>
+    </plurals>
 </resources>

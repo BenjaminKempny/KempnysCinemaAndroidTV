@@ -64,6 +64,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 object Routes {
+	const val GENRES = "/genres"
 	const val MAIN = "/"
 	const val AUTHENTICATION = "/authentication"
 	const val AUTHENTICATION_FROM_LOGIN = "/authentication+login"
@@ -151,6 +152,7 @@ val routes = mapOf<String, RouteComposable>(
 	Routes.AUTHENTICATION_AUTO_SIGN_IN to {
 		SettingsAuthenticationAutoSignInScreen()
 	},
+	Routes.GENRES to { org.jellyfin.androidtv.ui.cinema.GenreSettings() },
 	Routes.CUSTOMIZATION to {
 		SettingsCustomizationScreen()
 	},

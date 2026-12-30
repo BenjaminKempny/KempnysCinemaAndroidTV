@@ -146,14 +146,13 @@ Android: eigenes `FocusRingDrawable` bzw. Compose-`Modifier`:
 
 ### 2.3 Continue Watching / Media-Rails
 
-- **Relevante Web-Code-Dateien:** `HomeViews.tsx` → `ContinueWatching`, `MediaCard.tsx`, `cinema.scss:469-619`. Genre-Rails zusätzlich in `src/components/homesections/sections/genreRows.ts`.
+- **Relevante Web-Code-Dateien:** `HomeViews.tsx` → `ContinueWatching`, `MediaCard.tsx`, `cinema.scss:469-619`.
 
 - **Visuelles & Verhaltens-Konzept:**
   Horizontale Rail, Gap 18 dp. Zwei Card-Varianten:
   - **Poster-Card** (Standard): `2/3`, Radius 14 dp, Titel + Jahr **unterhalb** des Bildes.
   - **Wide-Card** (`cinemaCard-wide`, für Continue Watching): `16/10`, Text **im Bild** auf Gradient-Scrim, Play-Icon-Badge unten rechts (36 dp Kreis), Fortschrittsbalken (3 dp) am unteren Rand, Episoden-Untertitel im Format `S{n} E{n} / {Titel}`.
   - Wide-Cards sind `playOnSelect` — die gesamte Card startet die Wiedergabe (`useCinemaPlayback`, `startPositionTicks` aus `UserData`), Poster-Cards navigieren zur Detailseite.
-  - Genre-Rails: max. **12 Genres**, je **20 Items**, sortiert nach `PremiereDate desc` (`genreRows.ts:24-25`).
 
 - **Android TV Umsetzungs-Vorgabe:**
   - `TvLazyRow` mit `items(key = { it.id })`. Card = `androidx.tv.material3.Card` mit `CardDefaults.colors()` und eigenem `scale`/`border`-Focus-Verhalten nach A2 + A3.
@@ -162,7 +161,15 @@ Android: eigenes `FocusRingDrawable` bzw. Compose-`Modifier`:
   - **Select-Verhalten 1:1 übernehmen:** `DPAD_CENTER` auf Continue-Watching-Card → `PlaybackLauncher` mit Resume-Position; auf Poster-Card → Detail-Screen. `KEYCODE_MENU` / Long-Press → Kontextmenü (im Web: `.cinemaCardMenu`).
   - Scroll-Snap (`scroll-snap-type: x proximity`) wird auf TV **deaktiviert** — genau wie im Web (`cinema.scss:952-955`), weil es mit fokusgetriebenem Scrolling kollidiert. Stattdessen `bringIntoViewRequester` bzw. `pivotOffsets = PivotOffsets(0.1f)` für konstanten Fokus-Ankerpunkt.
 
-### 2.4 Katalog-Grid (All / Genre / Collection-Inhalt)
+#### Genres im Cinema-Tab
+
+`GenreData` lädt Filme bzw. Serien über `Items` mit `CollapseBoxSetItems=false` seitenweise. Aus diesem Index erstellt `GenreIndex` die Bento-Kategorien. Während die Übersicht sichtbar ist, lädt die App die `BoxSet`-Liste und die Mitglieder jeder Sammlung über `Items?ParentId=<BoxSet-ID>`. Auch hier werden alle Seiten abgefragt. Nur Titel der aktuellen Bibliothek und des aktuellen Medientyps erscheinen.
+
+Als Kategorie gewählte oder von der Gruppierung ausgenommene Sammlungen sind keine Stapel. Bei Überschneidungen gewinnt die kleinste verbleibende Filmsammlung. Erst ab zwei zugeordneten Filmen in der geöffneten Kategorie ersetzt ein Stapel die Einzelposter. Im Detail-Panel stehen die Teile nach Produktionsjahr; Zurück schließt zuerst das Panel, dann die Kategorie. Serien bleiben Einzelposter.
+
+Unter **Einstellungen → Genres** werden Jahrzehnte, sichtbare Genres, Sammlungskategorien und Gruppierung lokal pro Server und Nutzer gespeichert. „Top bewertet“ beginnt bei 8,0; die Kurz-Kategorie verwendet höchstens 90 Minuten bei Filmen bzw. 30 Minuten Serienlaufzeit pro Folge. Fehlende Laufzeiten zählen nicht.
+
+### 2.4 Katalog-Grid (All / Collection-Inhalt)
 
 - **Relevante Web-Code-Dateien:** `HomeViews.tsx` → `Catalog`, `InfiniteScroll.tsx`, `api.ts` → `useCinemaItems`, `cinema.scss:490-495`.
 

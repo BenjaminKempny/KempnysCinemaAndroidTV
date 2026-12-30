@@ -31,6 +31,34 @@ class CinemaLibraryTests : FunSpec({
 	val store = ViewModelStore()
 	afterTest { store.clear() }
 
+	test("genres page the catalog, box sets and members once and reuse them when preferences change") {
+		val films = (1..3).map { libraryItem(it, BaseItemKind.MOVIE).copy(genres = listOf("Drama")) }
+		val boxes = (4..5).map { libraryItem(it, BaseItemKind.BOX_SET) }
+		val queries = ConcurrentLinkedQueue<Map<String, Any?>>()
+		val api = LibraryTestApi { _, query ->
+			if (query["limit"] != 300) return@LibraryTestApi libraryResponse(emptyList())
+			queries.add(query)
+			query["collapseBoxSetItems"] shouldBe false
+			val source = when {
+				query["includeItemTypes"] == setOf(BaseItemKind.BOX_SET) -> boxes
+				query["parentId"] == boxes.first().id -> films.take(2)
+				else -> films
+			}
+			libraryResponse(source.drop(query["startIndex"] as Int).take(1), source.size)
+		}
+		val vm = CinemaHomeViewModel(api, libraryViews())
+		store.put("home", vm)
+		vm.configureGenres("account", GenreOptions())
+		vm.setView(CinemaView.Genres)
+		val first = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
+		first.cardsFor(first.categories.single()).map { it.id } shouldBe listOf(films.last().id, boxes.first().id)
+		queries.size shouldBe 10
+		vm.configureGenres("account", GenreOptions(categories = setOf(boxes.last().id.toString())))
+		val changed = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
+		changed.categories.size shouldBe 2
+		queries.size shouldBe 10
+	}
+
 	test("empty tabs are cached and sorting reloads only the catalog") {
 		val queries = ConcurrentLinkedQueue<Pair<String, Map<String, Any?>>>()
 		val api = LibraryTestApi { path, query ->
