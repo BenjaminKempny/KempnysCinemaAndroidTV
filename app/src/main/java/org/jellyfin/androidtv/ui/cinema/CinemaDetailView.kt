@@ -95,7 +95,7 @@ data class CinemaDetailActions(
  * The cinema detail capsule (spec §2.5) and — for box sets — the collection browser.
  *
  * Layout per item type (reference screenshots):
- * - Movie / episode: capsule -> info ribbon -> overview -> cast & crew
+ * - Movie / episode: capsule -> info ribbon -> overview -> content warnings -> cast & crew
  * - Series: capsule -> info ribbon -> next up -> episodes (season dropdown) -> cast & crew
  *
  * Seasons have no page of their own; they open the series with that season selected.
@@ -285,14 +285,6 @@ private fun LazyListScope.detailContent(
 
 	if (!isPerson) item(key = "ribbon") { CinemaDetailRibbon(detailItem) }
 
-	state.contentWarnings?.let { warnings ->
-		contentWarningsSection(
-			result = warnings,
-			selectedCategory = contentWarningCategory,
-			onSelectCategory = onSelectContentWarningCategory,
-		)
-	}
-
 	if (hasOverview) {
 		item(key = "overview") {
 			CinemaDetailOverview(
@@ -301,6 +293,14 @@ private fun LazyListScope.detailContent(
 				focusRequester = if (isPerson) playFocusRequester else null,
 			)
 		}
+	}
+
+	state.contentWarnings?.let { warnings ->
+		contentWarningsSection(
+			result = warnings,
+			selectedCategory = contentWarningCategory,
+			onSelectCategory = onSelectContentWarningCategory,
+		)
 	}
 
 	when (detailItem.type) {

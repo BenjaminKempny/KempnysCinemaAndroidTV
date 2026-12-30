@@ -34,6 +34,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -153,6 +159,7 @@ private fun CinemaSearchInput(
 	modifier: Modifier = Modifier,
 ) {
 	var focused by remember { mutableStateOf(false) }
+	val keyboardController = LocalSoftwareKeyboardController.current
 
 	BasicTextField(
 		value = query,
@@ -160,7 +167,13 @@ private fun CinemaSearchInput(
 		singleLine = true,
 		modifier = modifier
 			.height(CinemaDimens.ButtonHeight + 8.dp)
-			.onFocusChanged { focused = it.isFocused },
+			.onFocusChanged { focused = it.isFocused }
+			// Nothing sits above the search field: Up closes the on-screen keyboard instead.
+			.onPreviewKeyEvent { event ->
+				if (event.key != Key.DirectionUp) return@onPreviewKeyEvent false
+				if (event.type == KeyEventType.KeyDown) keyboardController?.hide()
+				true
+			},
 		keyboardActions = KeyboardActions { onQuerySubmit() },
 		keyboardOptions = KeyboardOptions.Default.copy(
 			keyboardType = KeyboardType.Text,
