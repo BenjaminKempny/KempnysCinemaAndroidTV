@@ -63,6 +63,7 @@ fun CinemaPosterCard(
 	badge: String? = null,
 	/** Unique key used to give the focus back to this card when returning to the screen. */
 	focusKey: String? = null,
+	compact: Boolean = false,
 ) {
 	val interactionSource = remember { MutableInteractionSource() }
 	var focused by remember { mutableStateOf(false) }
@@ -76,7 +77,7 @@ fun CinemaPosterCard(
 			.cinemaFocusZoom(focused)
 			.onFocusChanged { focused = it.isFocused }
 			.cinemaClickable(interactionSource, click, longClick),
-		verticalArrangement = Arrangement.spacedBy(6.dp),
+		verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp),
 	) {
 		Box(
 			modifier = Modifier
@@ -120,7 +121,7 @@ fun CinemaPosterCard(
 		Text(
 			text = title,
 			color = CinemaColors.Text,
-			fontSize = CinemaDimens.CardTitleSize,
+			fontSize = if (compact) 13.sp else CinemaDimens.CardTitleSize,
 			fontWeight = FontWeight.SemiBold,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
@@ -130,7 +131,7 @@ fun CinemaPosterCard(
 			Text(
 				text = subtitle,
 				color = CinemaColors.Muted,
-				fontSize = CinemaDimens.CardSubtitleSize,
+				fontSize = if (compact) 11.sp else CinemaDimens.CardSubtitleSize,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)

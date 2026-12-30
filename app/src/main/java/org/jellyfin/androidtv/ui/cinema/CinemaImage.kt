@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import coil3.ImageLoader
@@ -49,6 +50,7 @@ fun CinemaAsyncImage(
 	modifier: Modifier = Modifier,
 	contentScale: ContentScale = ContentScale.Crop,
 	alignment: Alignment = Alignment.Center,
+	colorFilter: ColorFilter? = null,
 ) {
 	val imageLoader = koinInject<ImageLoader>()
 	val context = LocalContext.current
@@ -67,6 +69,7 @@ fun CinemaAsyncImage(
 		contentDescription = contentDescription,
 		contentScale = contentScale,
 		alignment = alignment,
+		colorFilter = colorFilter,
 		modifier = modifier,
 		onError = { Timber.w(it.result.throwable, "Failed to load cinema image %s", model) },
 	)

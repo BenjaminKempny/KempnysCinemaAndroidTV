@@ -33,6 +33,53 @@ class CinemaLibraryTests : FunSpec({
 	val store = ViewModelStore()
 	afterTest { store.clear() }
 
+	test("movie quiz and hidden collections cannot remain selected in an incompatible tab strip") {
+		val vm = CinemaHomeViewModel(LibraryTestApi { _, _ -> libraryResponse(emptyList()) }, libraryViews())
+		store.put("home", vm)
+		vm.state.value.tabs shouldBe listOf(CinemaView.All, CinemaView.Quiz, CinemaView.Collections, CinemaView.Genres)
+		vm.setView(CinemaView.Collections)
+		vm.configureGenres("account", GenreOptions(showCollections = false))
+		vm.state.value.view shouldBe CinemaView.All
+		vm.state.value.tabs shouldBe listOf(CinemaView.All, CinemaView.Quiz, CinemaView.Genres)
+		vm.setView(CinemaView.Quiz)
+		vm.state.value.loading shouldBe false
+		vm.setMediaType(CinemaMediaType.Shows)
+		vm.setView(CinemaView.Quiz)
+		vm.state.value.view shouldBe CinemaView.All
+		vm.state.value.tabs shouldBe listOf(CinemaView.All, CinemaView.Genres)
+		vm.configureGenres("account", GenreOptions())
+		vm.state.value.tabs shouldBe listOf(CinemaView.All, CinemaView.Collections, CinemaView.Genres)
+	}
+
+	test("back from company retraces manual genre selection but skips it for a mood") {
+		val vm = CinemaRecommendationViewModel(LibraryTestApi { _, _ -> libraryResponse(emptyList()) }, libraryViews())
+		store.put("quiz", vm)
+		vm.openGenres()
+		vm.toggleGenre("Drama")
+		vm.next()
+		vm.previous()
+		vm.state.value.step shouldBe RecommendationStep.Genres
+		vm.state.value.selectedGenres shouldBe setOf("Drama")
+		vm.state.value.backwards shouldBe true
+		vm.previous()
+		vm.selectMood(RecommendationMood.Laugh)
+		vm.state.value.backwards shouldBe false
+		vm.previous()
+		vm.state.value.step shouldBe RecommendationStep.Mood
+	}
+
+	test("relaxing quiz filters keeps strict matches without duplicating movies") {
+		val movies = (1..3).map { libraryItem(it, BaseItemKind.MOVIE) }
+		val answers = RecommendationState(era = RecommendationEra.Modern, duration = RecommendationDuration.Normal,
+			selectedGenres = setOf("Drama"), company = RecommendationCompany.Kids)
+		val (pool, relaxed) = RecommendationRanking.findCandidates(answers) { state, filters ->
+			state.company?.maxOfficialRating shouldBe "PG"
+			movies.take(filters.size + 1)
+		}
+		pool shouldBe movies
+		relaxed shouldBe listOf(RelaxedFilter.Era, RelaxedFilter.Duration)
+	}
+
 	test("a slow resume request does not hold back the catalog or trigger a duplicate resume on start") {
 		val release = CompletableDeferred<Unit>()
 		val movie = libraryItem(1, BaseItemKind.MOVIE)
@@ -172,12 +219,31 @@ class CinemaLibraryTests : FunSpec({
 		vm.configureGenres("account", GenreOptions())
 		vm.setView(CinemaView.Genres)
 		val first = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
-		first.cardsFor(first.categories.single()).map { it.id } shouldBe listOf(films.last().id, boxes.first().id)
+		first.cardsFor(first.categories.single()).map { it.id } shouldBe boxes.map { it.id }
 		queries.size shouldBe 10
 		vm.configureGenres("account", GenreOptions(categories = setOf(boxes.last().id.toString())))
 		val changed = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
 		changed.categories.size shouldBe 2
 		queries.size shouldBe 10
+	}
+
+	test("incomplete collection paging leaves all genre posters available") {
+		val films = (1..2).map { libraryItem(it, BaseItemKind.MOVIE).copy(genres = listOf("Drama")) }
+		val box = libraryItem(3, BaseItemKind.BOX_SET)
+		val api = LibraryTestApi { _, query ->
+			when {
+				query["parentId"] == box.id -> libraryResponse(emptyList(), total = 2)
+				query["includeItemTypes"] == setOf(BaseItemKind.BOX_SET) -> libraryResponse(listOf(box))
+				else -> libraryResponse(films)
+			}
+		}
+		val vm = CinemaHomeViewModel(api, libraryViews())
+		store.put("home", vm)
+		vm.setView(CinemaView.Genres)
+		val state = withTimeout(5_000) { vm.state.first { !it.loading } }
+		state.genreError shouldBe false
+		val index = requireNotNull(state.genres)
+		index.cardsFor(index.categories.single()).map { it.id } shouldBe films.map { it.id }
 	}
 
 	test("empty tabs are cached and sorting reloads only the catalog") {

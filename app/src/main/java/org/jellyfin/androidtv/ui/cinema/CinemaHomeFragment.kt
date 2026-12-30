@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +43,7 @@ import org.koin.androidx.viewmodel.ext.android.viewModel
  */
 class CinemaHomeFragment : Fragment() {
 	private val viewModel by viewModel<CinemaHomeViewModel>()
+	private val quiz by viewModel<CinemaRecommendationViewModel>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val playbackLauncher by inject<PlaybackLauncher>()
 	private val sessionRepository by inject<SessionRepository>()
@@ -96,6 +98,14 @@ class CinemaHomeFragment : Fragment() {
 			else -> null
 		}
 		BackHandler(enabled = secondaryContent != null) { returnHome() }
+		if (secondaryContent == null && state.view == CinemaView.Quiz) {
+			val answers by quiz.state.collectAsState()
+			DisposableEffect(account?.name) {
+				quiz.enter(account?.name)
+				onDispose { quiz.leave() }
+			}
+			BackHandler(answers.previousStep != null) { quiz.previous() }
+		}
 
 		ProvideCinemaFocusMemory(focusMemory) {
 			CinemaTheme {
@@ -110,7 +120,6 @@ class CinemaHomeFragment : Fragment() {
 						// the detail screen where the full action row lives (spec §2.7).
 						onItemMenu = { navigationRepository.navigate(Destinations.itemDetails(it.id, state.mediaType)) },
 						onRailSelect = { selectedRail = it; onRailSelect(it) },
-						onOpenRecommendation = { navigationRepository.navigate(Destinations.movieRecommendation) },
 						onRetryGenres = viewModel::refresh,
 					),
 					posterUrl = viewModel::posterUrl,
@@ -118,6 +127,10 @@ class CinemaHomeFragment : Fragment() {
 					onSelectView = viewModel::setView,
 					onSelectSort = viewModel::setSort,
 					onLoadNextPage = viewModel::loadNextCatalogPage,
+					quizContent = { rail, actions ->
+						val answers by quiz.state.collectAsState()
+						CinemaRecommendationScreen(answers, quiz, actions, rail, viewModel::posterUrl)
+					},
 					modifier = Modifier.fillMaxSize(),
 					selectedRailItem = selectedRail,
 					secondaryContent = secondaryContent,

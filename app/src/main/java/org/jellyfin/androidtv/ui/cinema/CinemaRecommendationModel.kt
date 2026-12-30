@@ -5,26 +5,19 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.extensions.genresApi
-import org.jellyfin.sdk.api.client.extensions.itemsApi
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.CollectionType
-import org.jellyfin.sdk.model.api.ItemSortBy
 import timber.log.Timber
 import java.time.Year
 import java.util.UUID
@@ -35,7 +28,7 @@ import kotlin.random.Random
  * The four quiz questions (mood, company, duration, era) followed by the shuffle animation and
  * the result. [Genres] is the optional "pick genres yourself" detour of the mood question.
  */
-enum class RecommendationStep { Mood, Genres, Company, Duration, Era, Loading, Result }
+enum class RecommendationStep { Mood, Genres, Company, Duration, Era, Loading, Result, Empty, Error }
 
 /** `true` when the (server language specific) genre name contains one of the [keywords]. */
 private fun genreMatches(genre: String, keywords: List<String>): Boolean {
@@ -111,9 +104,9 @@ enum class RecommendationDuration(
 	private val minMinutes: Int?,
 	private val maxMinutes: Int?,
 ) {
-	Quick(R.string.reco_duration_short, R.string.reco_duration_short_hint, "⚡", null, 95),
-	Normal(R.string.reco_duration_normal, R.string.reco_duration_normal_hint, "🍿", 85, 130),
-	Epic(R.string.reco_duration_long, R.string.reco_duration_long_hint, "🛋️", 125, null),
+	Quick(R.string.reco_duration_short, R.string.reco_duration_short_hint, "⚡", null, 89),
+	Normal(R.string.reco_duration_normal, R.string.reco_duration_normal_hint, "🍿", 90, 120),
+	Epic(R.string.reco_duration_long, R.string.reco_duration_long_hint, "🛋️", 121, null),
 	Whatever(R.string.reco_any, R.string.reco_any_hint, "🤷", null, null);
 
 	fun matches(minutes: Int?): Boolean {
@@ -151,6 +144,9 @@ data class Recommendation(
 
 data class RecommendationState(
 	val step: RecommendationStep = RecommendationStep.Mood,
+	val backwards: Boolean = false,
+	val manualGenres: Boolean = false,
+	val surprise: Boolean = false,
 	val genresLoading: Boolean = true,
 	val availableGenres: List<String> = emptyList(),
 	/** `null` for "surprise me" or when the genres were picked manually. */
@@ -163,6 +159,19 @@ data class RecommendationState(
 	val results: List<Recommendation> = emptyList(),
 	val relaxed: List<RelaxedFilter> = emptyList(),
 ) {
+	fun advance(to: RecommendationStep) = copy(step = to, backwards = false)
+
+	val previousStep: RecommendationStep?
+		get() = when (step) {
+			RecommendationStep.Mood -> null
+			RecommendationStep.Genres -> RecommendationStep.Mood
+			RecommendationStep.Company -> if (manualGenres) RecommendationStep.Genres else RecommendationStep.Mood
+			RecommendationStep.Duration -> RecommendationStep.Company
+			RecommendationStep.Era -> RecommendationStep.Duration
+			RecommendationStep.Error -> if (era == null) null else RecommendationStep.Era
+			else -> RecommendationStep.Era
+		}
+
 	/** Only moods that exist in the library are offered. */
 	val availableMoods: List<RecommendationMood>
 		get() = RecommendationMood.entries.filter { it.genresIn(availableGenres).isNotEmpty() }
@@ -185,33 +194,48 @@ data class RecommendationState(
  */
 class CinemaRecommendationViewModel(
 	private val api: ApiClient,
-	private val userViewsRepository: UserViewsRepository,
+	userViewsRepository: UserViewsRepository,
 ) : ViewModel() {
 	private val _state = MutableStateFlow(RecommendationState())
 	val state: StateFlow<RecommendationState> = _state.asStateFlow()
 
-	private var libraryId: UUID? = null
+	private val data = RecommendationData(api, userViewsRepository)
+	private var account: String? = null
 	private var candidates: List<BaseItemDto> = emptyList()
 	private val shownIds = mutableSetOf<UUID>()
 	private var searchJob: Job? = null
 
-	init {
-		loadGenres()
+	fun enter(name: String?) {
+		if (account != name) {
+			account = name
+			_state.value = RecommendationState()
+			candidates = emptyList()
+			shownIds.clear()
+		}
+		if (state.value.genresLoading) loadGenres()
+	}
+
+	fun leave() {
+		searchJob?.cancel()
+		if (state.value.step == RecommendationStep.Loading) previous()
 	}
 
 	// region quiz input
 
 	/** `null` means "surprise me". */
 	fun selectMood(mood: RecommendationMood?) = _state.update {
-		it.copy(
+		it.advance(RecommendationStep.Company).copy(
 			mood = mood,
+			surprise = mood == null,
+			manualGenres = false,
 			selectedGenres = mood?.genresIn(it.availableGenres).orEmpty(),
-			step = RecommendationStep.Company,
 		)
 	}
 
 	/** Opens the manual genre picker, pre-filled with the genres of the current mood. */
-	fun openGenres() = _state.update { it.copy(mood = null, step = RecommendationStep.Genres) }
+	fun openGenres() = _state.update {
+		it.advance(RecommendationStep.Genres).copy(mood = null, manualGenres = true, surprise = false)
+	}
 
 	fun toggleGenre(genre: String) = _state.update {
 		it.copy(selectedGenres = if (genre in it.selectedGenres) it.selectedGenres - genre else it.selectedGenres + genre)
@@ -220,10 +244,10 @@ class CinemaRecommendationViewModel(
 	fun clearGenres() = _state.update { it.copy(selectedGenres = emptySet()) }
 
 	fun selectCompany(company: RecommendationCompany) =
-		_state.update { it.copy(company = company, step = RecommendationStep.Duration) }
+		_state.update { it.advance(RecommendationStep.Duration).copy(company = company) }
 
 	fun selectDuration(duration: RecommendationDuration) =
-		_state.update { it.copy(duration = duration, step = RecommendationStep.Era) }
+		_state.update { it.advance(RecommendationStep.Era).copy(duration = duration) }
 
 	fun selectEra(era: RecommendationEra) {
 		_state.update { it.copy(era = era) }
@@ -233,24 +257,14 @@ class CinemaRecommendationViewModel(
 	/** Only the multi-select genre picker needs an explicit "next". */
 	fun next() {
 		if (_state.value.step == RecommendationStep.Genres) {
-			_state.update { it.copy(step = RecommendationStep.Company) }
+			_state.update { it.advance(RecommendationStep.Company) }
 		}
 	}
 
-	/** @return `false` when there is no previous step and the screen should close. */
-	fun previous(): Boolean {
-		val previous = when (_state.value.step) {
-			RecommendationStep.Mood -> return false
-			RecommendationStep.Genres, RecommendationStep.Company -> RecommendationStep.Mood
-			RecommendationStep.Duration -> RecommendationStep.Company
-			RecommendationStep.Era -> RecommendationStep.Duration
-			RecommendationStep.Loading, RecommendationStep.Result -> {
-				searchJob?.cancel()
-				RecommendationStep.Era
-			}
-		}
-		_state.update { it.copy(step = previous) }
-		return true
+	fun previous() {
+		val previous = state.value.previousStep ?: return
+		searchJob?.cancel()
+		_state.update { it.copy(step = previous, backwards = true) }
 	}
 
 	fun restart() {
@@ -258,7 +272,7 @@ class CinemaRecommendationViewModel(
 		candidates = emptyList()
 		shownIds.clear()
 		_state.update {
-			RecommendationState(genresLoading = it.genresLoading, availableGenres = it.availableGenres)
+			RecommendationState(backwards = true, genresLoading = false, availableGenres = it.availableGenres)
 		}
 	}
 
@@ -271,7 +285,7 @@ class CinemaRecommendationViewModel(
 		if (candidates.isEmpty()) return
 		searchJob?.cancel()
 		searchJob = viewModelScope.launch {
-			_state.update { it.copy(step = RecommendationStep.Loading) }
+			_state.update { it.advance(RecommendationStep.Loading) }
 			delay(SHUFFLE_ANIMATION_MS)
 			var pool = candidates.filter { it.id !in shownIds }
 			// Everything was shown once: start over instead of showing fewer cards.
@@ -283,20 +297,18 @@ class CinemaRecommendationViewModel(
 		}
 	}
 
+	fun retry() {
+		if (state.value.era == null) loadGenres() else search()
+	}
+
 	private fun search() {
 		searchJob?.cancel()
 		shownIds.clear()
-		_state.update { it.copy(step = RecommendationStep.Loading, results = emptyList(), relaxed = emptyList()) }
+		_state.update { it.advance(RecommendationStep.Loading).copy(results = emptyList(), relaxed = emptyList()) }
 
-		searchJob = viewModelScope.launch {
-			val started = System.currentTimeMillis()
-			val (pool, relaxed) = withContext(Dispatchers.IO) { findCandidates(_state.value) }
+		val snapshot = state.value
+		request(minimumMs = SHUFFLE_ANIMATION_MS, fetch = { RecommendationRanking.findCandidates(snapshot, data::query) }) { (pool, relaxed) ->
 			candidates = pool
-
-			// Keep the shuffle animation visible for a moment, it is part of the fun.
-			val elapsed = System.currentTimeMillis() - started
-			if (elapsed < SHUFFLE_ANIMATION_MS) delay(SHUFFLE_ANIMATION_MS - elapsed)
-
 			_state.update { it.copy(relaxed = relaxed) }
 			publish(pool)
 		}
@@ -304,11 +316,10 @@ class CinemaRecommendationViewModel(
 
 	private fun publish(pool: List<BaseItemDto>) {
 		val snapshot = _state.value
-		val picked = pickDiverse(pool, snapshot)
+		val picked = RecommendationRanking.pickDiverse(pool, snapshot)
 		shownIds += picked.map { it.id }
 		_state.update {
-			it.copy(
-				step = RecommendationStep.Result,
+			it.advance(if (picked.isEmpty()) RecommendationStep.Empty else RecommendationStep.Result).copy(
 				results = picked.map { item ->
 					Recommendation(
 						item = item,
@@ -319,12 +330,53 @@ class CinemaRecommendationViewModel(
 		}
 	}
 
-	/**
-	 * Runs the strict query first and drops filters one by one (era -> duration -> genre)
-	 * until enough movies are found. The age limit for kids is never dropped.
-	 */
-	private suspend fun findCandidates(state: RecommendationState): Pair<List<BaseItemDto>, List<RelaxedFilter>> {
-		val library = resolveLibraryId()
+	private fun loadGenres() {
+		_state.value = RecommendationState()
+		request(fetch = data::genres) { genres ->
+			_state.update { it.copy(genresLoading = false, availableGenres = genres) }
+		}
+	}
+
+	private fun <T> request(minimumMs: Long = 0, fetch: suspend () -> T, publish: (T) -> Unit) {
+		searchJob?.cancel()
+		searchJob = viewModelScope.launch {
+			val timer = launch { delay(minimumMs) }
+			val result = try {
+				withContext(Dispatchers.IO) { fetch() }
+			} catch (error: ApiClientException) {
+				ensureActive()
+				timer.join()
+				return@launch fail(error)
+			} catch (error: java.io.IOException) {
+				ensureActive()
+				timer.join()
+				return@launch fail(error)
+			}
+			timer.join()
+			publish(result)
+		}
+	}
+
+	private fun fail(error: Exception) {
+		Timber.w(error, "Movie quiz request failed")
+		_state.update { it.advance(RecommendationStep.Error).copy(genresLoading = false) }
+	}
+
+	fun backdropUrl(item: BaseItemDto): String? = item.cinemaBackdropUrl(api, 800)
+}
+
+private const val RESULT_COUNT = 3
+private const val SHUFFLE_ANIMATION_MS = 1400L
+
+internal object RecommendationRanking {
+	private const val FIRST_PICK_POOL = 8
+	private const val RANDOM_JITTER = 0.15
+	private const val RELEVANCE_WEIGHT = 0.45
+
+	suspend fun findCandidates(
+		state: RecommendationState,
+		query: suspend (RecommendationState, List<RelaxedFilter>) -> List<BaseItemDto>,
+	): Pair<List<BaseItemDto>, List<RelaxedFilter>> {
 		val relaxed = mutableListOf<RelaxedFilter>()
 		val relaxOrder = buildList {
 			if (state.era?.years != null) add(RelaxedFilter.Era)
@@ -332,46 +384,14 @@ class CinemaRecommendationViewModel(
 			if (state.selectedGenres.isNotEmpty()) add(RelaxedFilter.Genre)
 		}
 
-		var result = query(library, state, relaxed)
+		var result = query(state, relaxed)
 		for (filter in relaxOrder) {
 			if (result.size >= RESULT_COUNT) break
 			relaxed += filter
 			// Keep what was already found; it matches more of the answers.
-			result = (result + query(library, state, relaxed)).distinctBy { it.id }
+			result = (result + query(state, relaxed)).distinctBy { it.id }
 		}
 		return result to relaxed
-	}
-
-	private suspend fun query(
-		library: UUID?,
-		state: RecommendationState,
-		relaxed: List<RelaxedFilter>,
-	): List<BaseItemDto> = try {
-		val genres = state.selectedGenres.takeUnless { RelaxedFilter.Genre in relaxed }.orEmpty()
-		val years = state.era?.years.takeUnless { RelaxedFilter.Era in relaxed }?.toList().orEmpty()
-		val duration = state.duration.takeUnless { RelaxedFilter.Duration in relaxed } ?: RecommendationDuration.Whatever
-		val company = state.company ?: RecommendationCompany.Alone
-
-		val response by api.itemsApi.getItems(
-			parentId = library,
-			includeItemTypes = setOf(BaseItemKind.MOVIE),
-			collapseBoxSetItems = false,
-			recursive = true,
-			genres = genres.toList(),
-			years = years,
-			maxOfficialRating = company.maxOfficialRating,
-			sortBy = setOf(ItemSortBy.RANDOM),
-			fields = ItemRepository.browseFields,
-			imageTypeLimit = 1,
-			limit = CANDIDATE_LIMIT,
-			enableTotalRecordCount = false,
-		)
-		response.items.filter {
-			it.type == BaseItemKind.MOVIE && duration.matches(it.runtimeMinutes) && company.allows(it)
-		}
-	} catch (error: ApiClientException) {
-		Timber.w(error, "Failed to query recommendation candidates")
-		emptyList()
 	}
 
 	/**
@@ -379,7 +399,7 @@ class CinemaRecommendationViewModel(
 	 * of randomness so every round feels fresh), every further pick balances its own fit
 	 * against the distance to the movies already chosen.
 	 */
-	private fun pickDiverse(pool: List<BaseItemDto>, state: RecommendationState): List<BaseItemDto> {
+	fun pickDiverse(pool: List<BaseItemDto>, state: RecommendationState): List<BaseItemDto> {
 		if (pool.size <= RESULT_COUNT) return pool.shuffled()
 
 		val scored = pool.associateWith { relevance(it, state) + Random.nextDouble(0.0, RANDOM_JITTER) }
@@ -438,69 +458,6 @@ class CinemaRecommendationViewModel(
 		return 0.5 * genreDistance + 0.25 * yearDistance + 0.15 * runtimeDistance + 0.1 * ratingDistance
 	}
 
-	// endregion
-
-	private fun loadGenres() {
-		viewModelScope.launch(Dispatchers.IO) {
-			val genres = try {
-				val response by api.genresApi.getGenres(
-					parentId = resolveLibraryId(),
-					includeItemTypes = setOf(BaseItemKind.MOVIE),
-					sortBy = setOf(ItemSortBy.SORT_NAME),
-					enableImages = false,
-					enableTotalRecordCount = false,
-				)
-				response.items.mapNotNull { it.name?.takeIf(String::isNotBlank) }.distinct()
-			} catch (error: ApiClientException) {
-				Timber.w(error, "Failed to load genres")
-				emptyList()
-			}
-			_state.update { it.copy(genresLoading = false, availableGenres = genres) }
-		}
-	}
-
-	private suspend fun resolveLibraryId(): UUID? {
-		libraryId?.let { return it }
-		return try {
-			userViewsRepository.views.first()
-				.filter { it.collectionType == CollectionType.MOVIES || it.collectionType == null }
-				// Several movie libraries: query everything, filtered by item type.
-				.singleOrNull()
-				?.id
-				.also { libraryId = it }
-		} catch (error: ApiClientException) {
-			Timber.w(error, "Failed to resolve movie library")
-			null
-		}
-	}
-
-	/** Fetches the complete item (media sources) right before playback. */
-	suspend fun getFullItem(id: UUID): BaseItemDto? = withContext(Dispatchers.IO) {
-		try {
-			val item by api.userLibraryApi.getItem(itemId = id)
-			item
-		} catch (error: ApiClientException) {
-			Timber.w(error, "Failed to load item %s", id)
-			null
-		}
-	}
-
-	fun posterUrl(item: BaseItemDto): String? = item.cinemaPosterUrl(api, POSTER_WIDTH)
-
-	fun backdropUrl(item: BaseItemDto): String? = item.cinemaBlurredBackdropUrl(api, BACKDROP_WIDTH, BACKDROP_BLUR)
-
-	private companion object {
-		const val RESULT_COUNT = 3
-		const val CANDIDATE_LIMIT = 300
-		const val FIRST_PICK_POOL = 8
-		const val RANDOM_JITTER = 0.15
-		/** Lower favours diversity over fit. */
-		const val RELEVANCE_WEIGHT = 0.45
-		const val SHUFFLE_ANIMATION_MS = 1400L
-		const val POSTER_WIDTH = 360
-		const val BACKDROP_WIDTH = 480
-		const val BACKDROP_BLUR = 30
-	}
 }
 
 private const val TICKS_PER_MINUTE = 600_000_000L

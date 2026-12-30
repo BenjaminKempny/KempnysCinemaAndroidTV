@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.text.BasicText
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
@@ -296,6 +297,7 @@ fun CinemaTabRow(
 	modifier: Modifier = Modifier,
 	/** `DPAD_LEFT` on the first tab enters the sidebar (spec §2.1). */
 	leftFocusRequester: FocusRequester? = null,
+	compact: Boolean = false,
 ) {
 	val density = LocalDensity.current
 	val tabWidths = remember(tabs.size) { mutableStateListOfZeros(tabs.size) }
@@ -368,6 +370,7 @@ fun CinemaTabRow(
 			tabs.forEachIndexed { index, title ->
 				CinemaTab(
 					title = title,
+					compact = compact,
 					active = pillIndex == index,
 					focusedByRow = focusedIndex != null,
 					onFocused = { focusedIndex = index },
@@ -385,6 +388,7 @@ fun CinemaTabRow(
 @Composable
 private fun CinemaTab(
 	title: String,
+	compact: Boolean,
 	active: Boolean,
 	focusedByRow: Boolean,
 	onFocused: () -> Unit,
@@ -406,16 +410,16 @@ private fun CinemaTab(
 	Box(
 		modifier = modifier
 			.height(CinemaDimens.TabHeight)
-			.defaultMinSize(minWidth = 140.dp)
+			.defaultMinSize(minWidth = if (compact) 92.dp else 140.dp)
 			.onFocusChanged { if (it.isFocused) onFocused() }
 			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-			.padding(horizontal = 26.dp),
+			.padding(horizontal = if (compact) 14.dp else 26.dp),
 		contentAlignment = Alignment.Center,
 	) {
 		Text(
 			text = title,
 			color = contentColor,
-			fontSize = CinemaDimens.TabTextSize,
+			fontSize = if (compact) 16.sp else CinemaDimens.TabTextSize,
 			fontWeight = FontWeight.SemiBold,
 			maxLines = 1,
 		)
@@ -469,8 +473,8 @@ fun CinemaPageTitle(
 	modifier: Modifier = Modifier,
 	fontSize: TextUnit = CinemaDimens.PageTitleSize,
 	maxLines: Int = 1,
+	brush: Brush? = CinemaColors.TitleBrush,
 ) {
-	val brush = CinemaColors.TitleBrush
 	if (brush == null) {
 		Text(
 			text = text,

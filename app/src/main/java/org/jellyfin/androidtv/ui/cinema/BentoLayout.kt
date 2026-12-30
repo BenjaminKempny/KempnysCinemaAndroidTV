@@ -58,12 +58,23 @@ internal fun bentoLayout(columns: Int, decadeCounts: List<Int>, otherCount: Int)
 			if (cluster == 0 && remaining <= width) {
 				rows(other, remaining, 0, width, singleRow = true)
 				other = end
+			} else if (width == 3 && remaining >= 3) {
+				// Beside the decade cluster, alternate one large tile with two medium tiles.
+				if (bands.size % 2 == 0) {
+					cells += BentoCell(other++, cluster, 0, 2, 2)
+					rows(other, 2, cluster + 2, 1)
+					other += 2
+				} else {
+					val count = minOf(remaining, 4)
+					rows(other, count, cluster, width)
+					other += count
+				}
 			} else if (width >= 4 && remaining > width) {
 				val right = bands.size % 2 == 1
 				cells += BentoCell(other++, if (right) columns - 2 else cluster, 0, 2, 2)
 				// Absorb a small remainder or leave enough neighbours to fill a final row.
-				val count = if (remaining <= 2 * width - 3) remaining - 1
-				else minOf(remaining - 1 - (width + 1) / 2, width - 1 + bands.size % 2)
+				val count = if (remaining <= width + 1) remaining - 1
+				else minOf(remaining - 1 - (width + 1) / 2, width - 1)
 				rows(other, count, if (right) cluster else cluster + 2, width - 2)
 				other += count
 			} else {

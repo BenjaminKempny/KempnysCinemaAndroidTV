@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -34,9 +32,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -45,7 +45,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.compose.koinInject
 
-private val tileGap = 16.dp
+private val tileGap = 10.dp
 internal val genrePadding = PaddingValues(
 	start = CinemaDimens.PageGutter, end = CinemaDimens.PageGutter,
 	top = CinemaDimens.PageGutter, bottom = CinemaDimens.Overscan,
@@ -71,7 +71,8 @@ internal fun genreBrowser(
 ): (LazyListScope.() -> Unit)? {
 	val index = state.genres
 	val categories = index?.categories.orEmpty()
-	val columns = ((width - CinemaDimens.PageGutter * 2) / 168.dp).toInt().coerceIn(4, 6)
+	val available = width - CinemaDimens.PageGutter * 2
+	val columns = (available / 125.dp).toInt().coerceIn(4, 9)
 	val bands = remember(index, columns) {
 		val decades = categories.takeWhile { it.key.kind == GenreKind.Decade }.map { it.titles.size }
 		bentoLayout(columns, decades, categories.size - decades.size)
@@ -82,7 +83,8 @@ internal fun genreBrowser(
 	if (current != null && index != null) {
 		val back = { restore = selected; selected = null }
 		BackHandler { back() }
-		GenreDetail(current, current.label(state.mediaType), state, actions, posterUrl, rail, columns, back)
+		val posterColumns = (available / 96.dp).toInt().coerceIn(4, 12)
+		GenreDetail(current, current.label(state.mediaType), state, actions, posterUrl, rail, posterColumns)
 		return null
 	}
 
@@ -139,7 +141,7 @@ private fun BentoBand(cells: List<BentoCell>, columns: Int, content: @Composable
 		fun x(column: Int) = pitch * column / columns
 		fun width(cell: BentoCell) = x(cell.x + cell.width) - x(cell.x) - gap
 		// Grow both rows together for long translated labels instead of clipping them.
-		val height = maxOf(112.dp.roundToPx(), x(1) * 9 / 16, cells.indices.maxOf { i ->
+		val height = maxOf(86.dp.roundToPx(), x(1) * 9 / 16, cells.indices.maxOf { i ->
 			val cell = cells[i]
 			(children[i].minIntrinsicHeight(width(cell)) + cell.height - 1) / cell.height
 		})
@@ -172,7 +174,6 @@ internal fun GenreTile(
 	image: String?,
 	modifier: Modifier = Modifier,
 	large: Boolean = false,
-	poster: Boolean = false,
 	progress: Float? = null,
 	onClick: () -> Unit,
 ) {
@@ -184,15 +185,15 @@ internal fun GenreTile(
 			.clip(CinemaDimens.CardShape).background(CinemaColors.CardPlaceholder).clickable(onClick = onClick),
 		contentAlignment = Alignment.BottomStart,
 	) {
-		if (poster) Spacer(Modifier.fillMaxWidth().aspectRatio(CinemaDimens.PosterAspect))
 		if (image != null) CinemaAsyncImage(image, null, Modifier.matchParentSize())
 		Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .9f)))))
-		Column(Modifier.padding(12.dp)) {
+		Column(Modifier.padding(8.dp)) {
 			Text(
 				title, color = CinemaColors.OnMedia, fontWeight = FontWeight.Bold,
-				fontSize = if (large) CinemaDimens.SectionTitleSize else CinemaDimens.CardTitleSize,
+				fontSize = if (large) 18.sp else 14.sp, lineHeight = if (large) 21.sp else 16.sp,
+				maxLines = 2, overflow = TextOverflow.Ellipsis,
 			)
-			if (subtitle.isNotEmpty()) Text(subtitle, color = CinemaColors.OnMediaSoft, fontSize = CinemaDimens.MetaSize)
+			if (subtitle.isNotEmpty()) Text(subtitle, color = CinemaColors.OnMediaSoft, fontSize = 12.sp, lineHeight = 14.sp)
 		}
 		if (progress != null) CinemaProgressBar(progress, Modifier.fillMaxWidth())
 	}

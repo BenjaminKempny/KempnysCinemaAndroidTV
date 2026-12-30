@@ -40,8 +40,7 @@ enum class CinemaMediaType(val itemKind: BaseItemKind, val collectionType: Colle
 	Shows(BaseItemKind.SERIES, CollectionType.TVSHOWS),
 }
 
-/** The active segment of the `All | Collections | Genres` control (web: `view` query param). */
-enum class CinemaView { All, Collections, Genres }
+enum class CinemaView { All, Quiz, Collections, Genres }
 
 /** Sort options offered by the catalog toolbar (web: `name` / `added` / `year`). */
 enum class CinemaSort(val sortBy: ItemSortBy, val sortOrder: SortOrder) {
@@ -53,6 +52,7 @@ enum class CinemaSort(val sortBy: ItemSortBy, val sortOrder: SortOrder) {
 data class CinemaHomeState(
 	val mediaType: CinemaMediaType = CinemaMediaType.Movies,
 	val view: CinemaView = CinemaView.All,
+	val showCollections: Boolean = true,
 	val sort: CinemaSort = CinemaSort.Name,
 	val loading: Boolean = true,
 	val hero: List<CinemaHeroItem> = emptyList(),
@@ -71,6 +71,13 @@ data class CinemaHomeState(
 	val spotlightLoaded: Boolean = false,
 ) {
 	val catalogHasMore get() = catalog.size < catalogTotal
+	val tabs get() = CinemaView.entries.filter {
+		when (it) {
+			CinemaView.Quiz -> mediaType == CinemaMediaType.Movies
+			CinemaView.Collections -> showCollections
+			else -> true
+		}
+	}
 }
 
 /**
@@ -97,17 +104,25 @@ class CinemaHomeViewModel(
 	internal fun configureGenres(account: String?, options: GenreOptions) {
 		if (account == genreAccount && genreOptions == options) return
 		val switched = genreAccount != null && account != genreAccount
+		val indexChanged = genreOptions.copy(showCollections = options.showCollections) != options
 		genreAccount = account
 		genreOptions = options
 		if (switched) {
 			cache = null
 			genreData = GenreData(api, null)
-			_state.value = CinemaHomeState()
+			_state.value = CinemaHomeState(showCollections = options.showCollections)
 			load()
 			return
 		}
-		_state.update { it.copy(genres = null, loadedViews = it.loadedViews - CinemaView.Genres) }
-		if (state.value.view == CinemaView.Genres) load(force = false)
+		val leaveCollections = !options.showCollections && state.value.view == CinemaView.Collections
+		_state.update {
+			val updated = it.copy(
+				view = if (leaveCollections) CinemaView.All else it.view,
+				showCollections = options.showCollections,
+			)
+			if (indexChanged) updated.copy(genres = null, loadedViews = it.loadedViews - CinemaView.Genres) else updated
+		}
+		if (leaveCollections || (indexChanged && state.value.view == CinemaView.Genres)) load(force = false)
 	}
 
 	init {
@@ -117,12 +132,17 @@ class CinemaHomeViewModel(
 	fun setMediaType(mediaType: CinemaMediaType) {
 		if (_state.value.mediaType == mediaType) return
 		// Never show the previous media type's catalog or collections under the new heading.
-		_state.update { CinemaHomeState(mediaType = mediaType, view = it.view, sort = it.sort) }
+		_state.update {
+			CinemaHomeState(
+				mediaType = mediaType, view = if (it.view == CinemaView.Quiz) CinemaView.All else it.view,
+				sort = it.sort, showCollections = it.showCollections,
+			)
+		}
 		load(force = true)
 	}
 
 	fun setView(view: CinemaView) {
-		if (_state.value.view == view) return
+		if (_state.value.view == view || view !in state.value.tabs) return
 		_state.update { it.copy(view = view) }
 		load(force = false)
 	}
@@ -173,7 +193,7 @@ class CinemaHomeViewModel(
 		// and cancelling pagination must not leave its spinner permanently enabled.
 		_state.update {
 			it.copy(
-				loading = force || it.view !in it.loadedViews,
+				loading = it.view != CinemaView.Quiz && (force || it.view !in it.loadedViews),
 				catalogLoadingMore = false,
 				loadedViews = if (force) emptySet() else it.loadedViews,
 				spotlightLoaded = !force && it.spotlightLoaded,
@@ -199,6 +219,7 @@ class CinemaHomeViewModel(
 				ensureActive()
 
 				when (snapshot.view) {
+					CinemaView.Quiz -> return@launch
 					CinemaView.All -> {
 						val needsHero = !snapshot.spotlightLoaded
 						val needsCatalog = CinemaView.All !in snapshot.loadedViews

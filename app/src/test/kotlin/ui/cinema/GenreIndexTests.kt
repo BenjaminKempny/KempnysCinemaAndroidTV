@@ -2,8 +2,11 @@ package org.jellyfin.androidtv.ui.cinema
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ImageType
 import java.util.UUID
 
 class GenreIndexTests : FunSpec({
@@ -17,6 +20,17 @@ class GenreIndexTests : FunSpec({
 	val d = movie(4, null, "Comedy")
 	val small = GenreCollection(UUID(1, 1), "Saga", setOf(a.id, b.id))
 	val large = GenreCollection(UUID(1, 2), "Library", setOf(b.id, c.id, a.id))
+
+	test("recently finished, top rated and random picks have separate roles and unique titles") {
+		val recent = c.copy(userData = mockk {
+			every { lastPlayedDate } returns java.time.LocalDateTime.of(2026, 1, 1, 0, 0)
+			every { played } returns true
+		})
+		val category = GenreCategory(GenreKey(GenreKind.Genre), "Picks", listOf(b, recent, a), null)
+		category.highlights.map { it.kind } shouldBe listOf(HighlightKind.Recent, HighlightKind.Top, HighlightKind.Random)
+		category.highlights.map { it.item.id } shouldBe listOf(c.id, a.id, b.id)
+		category.copy(titles = listOf(a, b)).highlights.map { it.kind } shouldBe listOf(HighlightKind.Top, HighlightKind.Random)
+	}
 
 	test("decades use the production year and visible categories alone reserve unique artwork") {
 		val index = GenreIndex(listOf(a, b, c, d), CinemaMediaType.Movies, emptyList(), GenreOptions(hidden = setOf("Hidden")))
@@ -33,13 +47,37 @@ class GenreIndexTests : FunSpec({
 		visible.backdrop?.item?.id shouldBe a.id
 	}
 
-	test("smallest enabled set wins globally, singletons stay individual and parts are chronological") {
+	test("smallest set wins and one matching title brings all parts into the category in release order") {
 		val index = GenreIndex(listOf(a, b, c, d), CinemaMediaType.Movies, listOf(large, small), GenreOptions())
 		val drama = index.cardsFor(index.categories.single { it.name == "Drama" })
 		drama.single() shouldBe GenreCard(small.id, "Saga", listOf(b, a))
-		index.cardsFor(index.categories.single { it.name == "Comedy" }).map { it.id } shouldBe listOf(c.id, d.id)
+		val comedy = index.cardsFor(index.categories.single { it.name == "Comedy" })
+		comedy.map { it.id } shouldBe listOf(large.id, d.id)
+		comedy.first().parts shouldBe listOf(b, a, c)
+		comedy.first().years shouldBe "2000–2010"
 		val solo = index.categories.single { it.key.kind == GenreKind.Rated }
-		index.cardsFor(solo).single().id shouldBe a.id
+		index.cardsFor(solo).single().id shouldBe small.id
+	}
+
+	test("ties use the collection name, stacks occupy the first matching title and singletons are ignored") {
+		val zulu = small.copy(name = "Zulu")
+		val alpha = large.copy(name = "Alpha", members = setOf(a.id, c.id), posterTag = "cover")
+		val singleton = GenreCollection(UUID(1, 3), "Alone", setOf(a.id, UUID(0, 99)))
+		val index = GenreIndex(listOf(d, c, b, a), CinemaMediaType.Movies, listOf(zulu, alpha, singleton), GenreOptions())
+		val drama = index.cardsFor(index.categories.single { it.name == "Drama" })
+		drama.map { it.id } shouldBe listOf(alpha.id, zulu.id)
+		drama.first().boxSet().imageTags?.get(ImageType.PRIMARY) shouldBe "cover"
+		val comedy = index.cardsFor(index.categories.single { it.name == "Comedy" })
+		comedy.map { it.id } shouldBe listOf(alpha.id, d.id)
+	}
+
+	test("premiere date orders same-year releases even when the names sort in reverse") {
+		val first = b.copy(productionYear = 2009, premiereDay = 14246)
+		val second = a.copy(premiereDay = 14247)
+		val index = GenreIndex(listOf(second, first), CinemaMediaType.Movies, listOf(small), GenreOptions())
+		val stack = index.cardsFor(index.categories.single { it.name == "Drama" }).single()
+		stack.parts shouldBe listOf(first, second)
+		stack.years shouldBe "2009"
 	}
 
 	test("category sets never group, outside-library members disappear and disabled groups stay split") {
@@ -59,7 +97,7 @@ class GenreIndexTests : FunSpec({
 	}
 
 	test("all bands cover each cell exactly once, with a contiguous leading decade cluster") {
-		for (columns in 4..6) for (n in 0..15) for (others in 0..35) {
+		for (columns in 4..10) for (n in 0..15) for (others in 0..35) {
 			val counts = List(n) { if (it == n / 2) 99 else 1 }
 			val bands = bentoLayout(columns, counts, others)
 			val cells = bands.flatten()

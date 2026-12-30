@@ -8,11 +8,14 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
+import timber.log.Timber
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -99,7 +102,19 @@ internal class GenreData(private val api: ApiClient, private val cache: CinemaCa
 		return result.items.any { it.type == type.itemKind }.also { matches[key] = it }
 	}
 
-	suspend fun collections(type: CinemaMediaType, options: GenreOptions): List<GenreCollection> = coroutineScope {
+	suspend fun collections(type: CinemaMediaType, options: GenreOptions): List<GenreCollection> = try {
+		loadCollections(type, options)
+	} catch (error: ApiClientException) {
+		currentCoroutineContext().ensureActive()
+		Timber.w(error, "Could not load collection index; showing ungrouped genre titles")
+		emptyList()
+	} catch (error: IOException) {
+		currentCoroutineContext().ensureActive()
+		Timber.w(error, "Incomplete collection index; showing ungrouped genre titles")
+		emptyList()
+	}
+
+	private suspend fun loadCollections(type: CinemaMediaType, options: GenreOptions): List<GenreCollection> = coroutineScope {
 		val sets = boxSets(type).filter { box ->
 			val id = box.id.toString()
 			matches[box.id to type] != false &&
@@ -110,11 +125,12 @@ internal class GenreData(private val api: ApiClient, private val cache: CinemaCa
 			batch.map { box ->
 				async {
 					val key = box.id to type
-					members[key] ?: run {
+					val membership = members[key] ?: run {
 						val ids = api.genrePages(setOf(type.itemKind), box.id) { it.id }.toSet()
 						matches[key] = ids.isNotEmpty()
 						GenreCollection(box.id, box.cinemaTitle, ids).also { members[key] = it }
 					}
+					membership.copy(name = box.cinemaTitle, posterTag = box.imageTags?.get(ImageType.PRIMARY))
 				}
 			}.awaitAll()
 		}

@@ -39,7 +39,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
@@ -81,8 +80,6 @@ data class CinemaHomeActions(
 	val onPlayHeroItem: (CinemaHeroItem) -> Unit,
 	val onItemMenu: (BaseItemDto) -> Unit,
 	val onRailSelect: (CinemaRailItem) -> Unit,
-	/** Opens the "what should I watch" movie quiz. */
-	val onOpenRecommendation: () -> Unit = {},
 	val onRetryGenres: () -> Unit,
 )
 
@@ -90,7 +87,7 @@ data class CinemaHomeActions(
  * The cinema home screen (`CinemaHome.tsx`).
  *
  * Layout: a fixed icon rail on the left, the rounded shell on the right holding the app
- * icon, the `All | Collections | Genres` segmented control and the scrolling content.
+ * icon, the media-specific tabs and the scrolling content.
  * Content order in the `all` view is Spotlight hero -> Continue Watching -> catalog grid,
  * exactly as on the web.
  */
@@ -103,6 +100,7 @@ fun CinemaHomeScreen(
 	onSelectView: (CinemaView) -> Unit,
 	onSelectSort: (CinemaSort) -> Unit,
 	onLoadNextPage: () -> Unit,
+	quizContent: @Composable (FocusRequester, CinemaHomeActions) -> Unit,
 	modifier: Modifier = Modifier,
 	selectedRailItem: CinemaRailItem? = null,
 	secondaryContent: (@Composable (FocusRequester) -> Unit)? = null,
@@ -117,11 +115,15 @@ fun CinemaHomeScreen(
 	// this guard it would request the focus again on every re-entry, yanking the user
 	// out of the catalog grid (and out of the tab row) back to the spotlight.
 	var heroFocusRequested by rememberSaveable { mutableStateOf(false) }
-	val tabs = listOf(
-		stringResource(R.string.cinema_tab_all),
-		stringResource(R.string.cinema_tab_collections),
-		stringResource(R.string.cinema_tab_genres),
-	)
+	val views = state.tabs
+	val tabs = views.map {
+		stringResource(when (it) {
+			CinemaView.All -> R.string.cinema_tab_all
+			CinemaView.Quiz -> R.string.cinema_tab_quiz
+			CinemaView.Collections -> R.string.cinema_tab_collections
+			CinemaView.Genres -> R.string.cinema_tab_genres
+		})
+	}
 
 	val railSelection = selectedRailItem ?: when (state.mediaType) {
 		CinemaMediaType.Movies -> CinemaRailItem.Movies
@@ -172,31 +174,31 @@ fun CinemaHomeScreen(
 						maxHeight - CinemaDimens.PageGutter - CinemaDimens.Overscan
 						).coerceIn(CinemaHeroMinHeight, CinemaHeroMaxHeight)
 
+					val quiz = state.view == CinemaView.Quiz
 					CinemaLazyColumn(
 						state = listState,
 						// Restores focus to the last focused row instead of letting it fall
 						// back to the header (which would scroll the page to the top).
-						modifier = Modifier
-							.fillMaxSize()
-							.focusRestorer(),
+						modifier = Modifier.fillMaxSize().then(if (quiz) Modifier else Modifier.focusRestorer()),
+						centerFocus = !quiz,
 						contentPadding = PaddingValues(
 							start = CinemaDimens.PageGutter,
 							end = CinemaDimens.PageGutter,
-							top = CinemaDimens.PageGutter,
-							bottom = CinemaDimens.Overscan,
+							top = if (quiz) 12.dp else CinemaDimens.PageGutter,
+							bottom = if (quiz) 12.dp else CinemaDimens.Overscan,
 						),
-						verticalArrangement = Arrangement.spacedBy(if (genreContent != null) 16.dp else CinemaDimens.SectionGap),
+						verticalArrangement = Arrangement.spacedBy(if (quiz || genreContent != null) 10.dp else CinemaDimens.SectionGap),
 					) {
 						item(key = "header", contentType = "header") {
 							CinemaHeader(
 								tabs = tabs,
-								selectedIndex = state.view.ordinal,
-								onSelect = { onSelectView(CinemaView.entries[it]) },
+								selectedIndex = views.indexOf(state.view),
+								onSelect = { onSelectView(views[it]) },
 								leftFocusRequester = railFocusRequester,
 								onNavigationFocus = { heroFocusRequested = true },
-								title = stringResource(
+								title = if (quiz) null else stringResource(
 									when (state.view) {
-										CinemaView.All -> when (state.mediaType) {
+										CinemaView.All, CinemaView.Quiz -> when (state.mediaType) {
 											CinemaMediaType.Movies -> R.string.lbl_movies
 											CinemaMediaType.Shows -> R.string.lbl_tv_series
 										}
@@ -222,6 +224,7 @@ fun CinemaHomeScreen(
 								railFocusRequester = railFocusRequester,
 							)
 
+							CinemaView.Quiz -> item(key = "quiz") { quizContent(railFocusRequester, actions) }
 							CinemaView.Collections -> collectionsView(state, actions, posterUrl, railFocusRequester)
 							CinemaView.Genres -> genreContent?.invoke(this)
 						}
@@ -247,7 +250,7 @@ fun CinemaHomeScreen(
 	val hasMore = when (state.view) {
 		CinemaView.All -> state.catalogHasMore
 		CinemaView.Collections -> state.collectionsHaveMore
-		CinemaView.Genres -> false
+		CinemaView.Quiz, CinemaView.Genres -> false
 	}
 	LaunchedEffect(shouldLoadMore, state.view, hasMore, state.catalog.size, state.collectionOffset, state.loading, secondaryContent == null) {
 		if (secondaryContent == null && shouldLoadMore && !state.loading && hasMore) {
@@ -261,7 +264,7 @@ private fun CinemaHeader(
 	tabs: List<String>,
 	selectedIndex: Int,
 	onSelect: (Int) -> Unit,
-	title: String,
+	title: String?,
 	leftFocusRequester: FocusRequester? = null,
 	onNavigationFocus: () -> Unit,
 ) {
@@ -269,7 +272,7 @@ private fun CinemaHeader(
 		modifier = Modifier.cinemaFocusSection().onFocusChanged { if (it.hasFocus) onNavigationFocus() },
 		verticalArrangement = Arrangement.spacedBy(18.dp),
 	) {
-		Box(Modifier.fillMaxWidth()) {
+		BoxWithConstraints(Modifier.fillMaxWidth()) {
 			Image(
 				painter = painterResource(
 					if (CinemaThemeState.isLight) R.drawable.kempnys_logo_header_light
@@ -283,6 +286,7 @@ private fun CinemaHeader(
 
 			CinemaTabRow(
 				tabs = tabs,
+				compact = maxWidth < 850.dp,
 				selectedIndex = selectedIndex,
 				onSelect = onSelect,
 				leftFocusRequester = leftFocusRequester,
@@ -290,7 +294,7 @@ private fun CinemaHeader(
 			)
 		}
 
-		CinemaPageTitle(text = title)
+		if (title != null) CinemaPageTitle(text = title)
 	}
 }
 
@@ -382,15 +386,6 @@ private fun LazyListScope.allView(
 			}
 		}
 
-		if (state.mediaType == CinemaMediaType.Movies) {
-			item(key = "recommendation-entry", contentType = "recommendationEntry") {
-				CinemaRecommendationEntry(
-					onClick = actions.onOpenRecommendation,
-					modifier = Modifier.railOnLeft(railFocusRequester, true),
-				)
-			}
-		}
-
 		cinemaGrid(
 			items = state.catalog,
 			posterUrl = posterUrl,
@@ -425,48 +420,6 @@ private fun LazyListScope.collectionsView(
 		subtitle = { null },
 		railFocusRequester = railFocusRequester,
 	)
-}
-
-/** Centered teaser below "All movies" that starts the movie quiz. */
-@Composable
-private fun CinemaRecommendationEntry(
-	onClick: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	Box(
-		modifier = Modifier.fillMaxWidth().cinemaFocusSection(),
-		contentAlignment = Alignment.Center,
-	) {
-		CinemaPanel {
-			Row(
-				modifier = Modifier.padding(horizontal = 28.dp, vertical = 18.dp),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(20.dp),
-			) {
-				Text(text = "🎲", fontSize = CinemaDimens.SectionTitleSize)
-				Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-					Text(
-						text = stringResource(R.string.reco_entry_title),
-						color = CinemaColors.Text,
-						fontSize = CinemaDimens.CardTitleSize,
-						fontWeight = FontWeight.Bold,
-					)
-					Text(
-						text = stringResource(R.string.reco_entry_subtitle),
-						color = CinemaColors.Muted,
-						fontSize = CinemaDimens.MetaSize,
-					)
-				}
-				CinemaButton(
-					text = stringResource(R.string.reco_entry_button),
-					icon = painterResource(R.drawable.ic_shuffle),
-					primary = true,
-					onClick = onClick,
-					modifier = modifier,
-				)
-			}
-		}
-	}
 }
 
 /** A7 — shimmering placeholder row shown while the first page is loading. */

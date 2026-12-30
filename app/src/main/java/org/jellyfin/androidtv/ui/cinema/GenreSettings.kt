@@ -40,6 +40,7 @@ internal class GenreAccount(context: Context, val name: String) {
 	private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
 	fun read() = GenreOptions(
+		showCollections = prefs.getBoolean("showCollections", true),
 		decades = prefs.getBoolean("decades", true),
 		hidden = prefs.getStringSet("hidden", null).orEmpty(),
 		categories = prefs.getStringSet("categories", null).orEmpty(),
@@ -47,6 +48,7 @@ internal class GenreAccount(context: Context, val name: String) {
 	)
 
 	fun write(options: GenreOptions) = prefs.edit {
+		putBoolean("showCollections", options.showCollections)
 		putBoolean("decades", options.decades)
 		putStringSet("hidden", options.hidden)
 		putStringSet("categories", options.categories)
@@ -132,6 +134,14 @@ internal fun GenreSettings() {
 						headingContent = { Text(stringResource(R.string.genre_decades)) },
 						trailingContent = { Checkbox(checked = options.decades) },
 						modifier = if (lastSection == null) Modifier.focusKey("decades", first) else Modifier.focusKey("decades"),
+					)
+				}
+				item {
+					ListButton(
+						onClick = { save(options.copy(showCollections = !options.showCollections)) },
+						headingContent = { Text(stringResource(R.string.genre_show_collections)) },
+						trailingContent = { Checkbox(checked = options.showCollections) },
+						modifier = Modifier.focusKey("showCollections"),
 					)
 				}
 				items(Checklist.entries) { entry ->

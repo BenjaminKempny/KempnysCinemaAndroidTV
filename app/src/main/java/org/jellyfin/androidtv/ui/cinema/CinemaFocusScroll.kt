@@ -46,9 +46,11 @@ internal fun CinemaLazyColumn(
 	state: LazyListState = rememberLazyListState(),
 	contentPadding: PaddingValues = PaddingValues(),
 	verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+	centerFocus: Boolean = true,
 	content: LazyListScope.() -> Unit,
 ) {
-	CompositionLocalProvider(LocalBringIntoViewSpec provides CinemaCenterBringIntoViewSpec) {
+	val spec = if (centerFocus) CinemaCenterBringIntoViewSpec else CinemaBringIntoViewSpec
+	CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
 		LazyColumn(
 			modifier = modifier,
 			state = state,

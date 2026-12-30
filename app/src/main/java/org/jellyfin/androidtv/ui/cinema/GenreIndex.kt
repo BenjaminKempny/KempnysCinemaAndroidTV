@@ -10,10 +10,13 @@ import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import java.text.Collator
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 internal data class GenreOptions(
+	val showCollections: Boolean = true,
 	val decades: Boolean = true,
 	val hidden: Set<String> = emptySet(),
 	val categories: Set<String> = emptySet(),
@@ -21,7 +24,7 @@ internal data class GenreOptions(
 )
 
 @Serializable
-internal data class GenreCollection(val id: UUID, val name: String, val members: Set<UUID>)
+internal data class GenreCollection(val id: UUID, val name: String, val members: Set<UUID>, val posterTag: String? = null)
 
 /** Only keep browsing fields for the whole library. Rebuild an SDK item for visible cards. */
 @Serializable
@@ -45,13 +48,18 @@ internal data class GenreTitle(
 	val seriesId: UUID?,
 	val seriesPrimaryImageTag: String?,
 	val seriesThumbImageTag: String?,
+	val premiereDay: Long? = null,
 ) {
 	constructor(item: BaseItemDto) : this(
-		item.id, item.type, item.cinemaTitle, item.productionYear, item.runTimeTicks, item.communityRating,
+		item.id, item.type, item.cinemaTitle, item.productionYear ?: item.premiereDate?.year, item.runTimeTicks, item.communityRating,
 		item.genres, item.userData, item.imageTags, item.backdropImageTags, item.parentPrimaryImageItemId,
 		item.parentPrimaryImageTag, item.parentThumbItemId, item.parentThumbImageTag, item.parentBackdropItemId,
 		item.parentBackdropImageTags, item.seriesId, item.seriesPrimaryImageTag, item.seriesThumbImageTag,
+		item.premiereDate?.toLocalDate()?.toEpochDay(),
 	)
+
+	val releaseDay: Long
+		get() = premiereDay ?: productionYear?.takeIf { it in 1..9999 }?.let { LocalDate.of(it, 1, 1).toEpochDay() } ?: Long.MAX_VALUE
 
 	fun asItem() = BaseItemDto(
 		id = id, type = type, name = cinemaTitle, productionYear = productionYear, runTimeTicks = runTimeTicks,
@@ -68,19 +76,23 @@ internal data class GenreKey(val kind: GenreKind, val value: String = "") {
 	val id = "${kind.name}:$value"
 }
 internal data class GenreBackdrop(val item: GenreTitle, val index: Int)
+internal enum class HighlightKind { Recent, Top, Random }
+internal data class GenreHighlight(val kind: HighlightKind, val item: GenreTitle)
 internal data class GenreCategory(
 	val key: GenreKey,
 	val name: String,
 	val titles: List<GenreTitle>,
 	val backdrop: GenreBackdrop?,
 ) {
-	val highlights: List<GenreTitle>
-
-	init {
-		val resume = titles.asSequence().filter { it.startedProgress != null }
-			.maxWithOrNull(compareBy { it.userData?.lastPlayedDate })
-		val tip = titles.asSequence().filter { it.id != resume?.id }.maxByOrNull { it.communityRating ?: 0f }
-		highlights = listOfNotNull(resume, tip)
+	val highlights = buildList {
+		val recent = if (titles.size == 1) null else titles.asSequence()
+			.filter { it.userData?.lastPlayedDate != null || it.startedProgress != null || it.userData?.played == true }
+			.maxByOrNull { it.userData?.lastPlayedDate ?: LocalDateTime.MIN }
+		if (recent != null) add(GenreHighlight(HighlightKind.Recent, recent))
+		val top = titles.asSequence().filter { it.id != recent?.id }.maxByOrNull { it.communityRating ?: 0f }
+		if (top != null) add(GenreHighlight(HighlightKind.Top, top))
+		val random = titles.filter { it.id != recent?.id && it.id != top?.id }.randomOrNull()
+		if (random != null) add(GenreHighlight(HighlightKind.Random, random))
 	}
 }
 
@@ -92,7 +104,22 @@ internal val GenreTitle.startedProgress: Float?
 		return (position.toDouble() / duration).toFloat()
 	}
 
-internal data class GenreCard(val id: UUID, val title: String, val parts: List<GenreTitle>)
+internal data class GenreCard(val id: UUID, val title: String, val parts: List<GenreTitle>, val posterTag: String? = null) {
+	val isStack get() = parts.size > 1
+
+	fun boxSet() = BaseItemDto(
+		id = id, type = BaseItemKind.BOX_SET, name = title,
+		imageTags = posterTag?.let { mapOf(ImageType.PRIMARY to it) },
+	)
+
+	val years: String?
+		get() {
+			val years = parts.mapNotNull { it.productionYear?.takeIf { year -> year > 0 } }
+			val first = years.minOrNull() ?: return null
+			val last = years.max()
+			return if (first == last) "$first" else "$first–$last"
+		}
+}
 
 class GenreIndex internal constructor(
 	titles: List<GenreTitle>,
@@ -101,7 +128,7 @@ class GenreIndex internal constructor(
 	options: GenreOptions,
 ) {
 	internal val categories: List<GenreCategory>
-	private val owners = mutableMapOf<UUID, GenreCollection>()
+	private val owners = mutableMapOf<UUID, GenreCard>()
 	private val cards = ConcurrentHashMap<GenreKey, List<GenreCard>>()
 
 	init {
@@ -121,18 +148,22 @@ class GenreIndex internal constructor(
 			if ((item.runTimeTicks ?: 0L) in 1L..shortLimit) add(GenreKey(GenreKind.Short))
 			if ((item.communityRating ?: 0f) >= 8f) add(GenreKey(GenreKind.Rated))
 		}
-		for (box in collections.sortedWith(compareBy({ it.members.size }, { it.id }))) {
+		val stacks = mutableListOf<GenreCard>()
+		for (box in collections) {
 			val id = box.id.toString()
+			val members = box.members.mapNotNullTo(mutableListOf()) { byId[it] }
 			if (id in options.categories) {
-				val members = box.members.mapNotNullTo(mutableListOf()) { byId[it] }
 				if (members.isEmpty()) continue
 				val key = GenreKey(GenreKind.Collection, id)
 				names[key] = box.name
 				buckets[key] = members
-			} else if (media == CinemaMediaType.Movies && id !in options.ungrouped) {
-				for (member in box.members) owners.putIfAbsent(member, box)
+			} else if (media == CinemaMediaType.Movies && id !in options.ungrouped && members.size >= 2) {
+				members.sortWith(compareBy({ it.releaseDay }, { it.cinemaTitle }, { it.id }))
+				stacks += GenreCard(box.id, box.name, members, box.posterTag)
 			}
 		}
+		stacks.sortWith(compareBy<GenreCard> { it.parts.size }.thenBy(Collator.getInstance()) { it.title }.thenBy { it.id })
+		for (stack in stacks) for (part in stack.parts) owners.putIfAbsent(part.id, stack)
 
 		// Give categories with few alternatives first pick, independently of display rank.
 		val used = mutableSetOf<String>()
@@ -152,15 +183,13 @@ class GenreIndex internal constructor(
 
 	internal fun cardsFor(category: GenreCategory): List<GenreCard> = cards.getOrPut(category.key) {
 		val collator = Collator.getInstance()
-		// Hash the ID, not the collection's entire member set, for each title.
-		category.titles.groupBy { owners[it.id]?.id }.flatMap { (ownerId, items) ->
-			if (ownerId == null || items.size < 2) {
-				items.map { GenreCard(it.id, it.cinemaTitle, listOf(it)) }
-			} else {
-				val owner = owners.getValue(items.first().id)
-				val parts = items.sortedWith(compareBy({ it.productionYear ?: Int.MAX_VALUE }, { it.cinemaTitle }))
-				listOf(GenreCard(owner.id, owner.name, parts))
+		val seen = mutableSetOf<UUID>()
+		buildList {
+			for (item in category.titles.sortedWith(compareBy(collator) { it.cinemaTitle })) {
+				val stack = owners[item.id]
+				if (stack == null) add(GenreCard(item.id, item.cinemaTitle, listOf(item)))
+				else if (seen.add(stack.id)) add(stack)
 			}
-		}.sortedWith { a, b -> collator.compare(a.title, b.title) }
+		}
 	}
 }
