@@ -218,6 +218,7 @@ private fun CurrentAccountCapsule(
 				)
 				CinemaButton(
 					text = stringResource(R.string.lbl_sign_out),
+					destructive = true,
 					icon = painterResource(R.drawable.ic_logout),
 					onClick = actions.onSignOut,
 				)
@@ -249,6 +250,7 @@ private fun CinemaAccountCard(
 	Column(
 		modifier = modifier
 			.width(CinemaDimens.RowCardWidth)
+			.cinemaFocusRing(focused)
 			.clip(CinemaDimens.CardShape)
 			.onFocusChanged { focused = it.isFocused }
 			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)

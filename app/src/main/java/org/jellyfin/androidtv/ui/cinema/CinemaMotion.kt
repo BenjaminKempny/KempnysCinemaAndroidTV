@@ -20,22 +20,19 @@ object CinemaMotion {
 	/** `cubic-bezier(0.22, 1, 0.36, 1)` — easeOutQuint, used by the nav pill (A1). */
 	val EaseOutQuint: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
-	/** `cubic-bezier(0.25, 0.46, 0.45, 0.94)` — easeOutQuad, used by the focus zoom (A3/A4). */
+	/** `cubic-bezier(0.25, 0.46, 0.45, 0.94)` — easeOutQuad. */
 	val EaseOutQuad: Easing = CubicBezierEasing(0.25f, 0.46f, 0.45f, 0.94f)
 
 	/** A1 — nav pill slide. */
 	const val NavPillDuration = 360
-	const val NavPillOpacityDuration = 200
 
 	/** A2 — card focus glow. */
 	const val FocusGlowDuration = 120
 
-	/** A3/A4 — card and tab focus zoom. */
-	const val FocusZoomDuration = 350
-	const val FocusZoomScale = 1.05f
-
 	/** A5 — button hover/focus. */
 	const val ButtonFocusDuration = 160
+	const val ButtonFocusScale = 1.06f
+	const val ButtonPressScale = 0.98f
 
 	/** A7 — skeleton shimmer. */
 	const val ShimmerDuration = 2000
@@ -48,7 +45,6 @@ object CinemaMotion {
 	const val ImageCrossfadeDuration = 200
 
 	fun <T> navPill(): FiniteAnimationSpec<T> = tween(NavPillDuration, easing = EaseOutQuint)
-	fun <T> focusZoom(): FiniteAnimationSpec<T> = tween(FocusZoomDuration, easing = EaseOutQuad)
 	fun <T> focusGlow(): FiniteAnimationSpec<T> = tween(FocusGlowDuration, easing = EaseOutQuad)
 	fun <T> buttonFocus(): FiniteAnimationSpec<T> = tween(ButtonFocusDuration, easing = EaseOutQuad)
 }

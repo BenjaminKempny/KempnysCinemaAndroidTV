@@ -304,6 +304,7 @@ private fun ServerScreen(
 						if (canSignOut) {
 							CinemaButton(
 								text = stringResource(R.string.lbl_sign_out),
+								destructive = true,
 								icon = painterResource(R.drawable.ic_logout),
 								onClick = { onSignOut(selectedMenuUser); menuUser = null },
 								modifier = Modifier.focusRequester(menuFocusRequester),
@@ -311,6 +312,7 @@ private fun ServerScreen(
 						}
 						CinemaButton(
 							text = stringResource(R.string.lbl_remove),
+							destructive = true,
 							icon = painterResource(R.drawable.ic_trash),
 							onClick = { onRemove(selectedMenuUser); menuUser = null },
 							modifier = if (canSignOut) Modifier else Modifier.focusRequester(menuFocusRequester),

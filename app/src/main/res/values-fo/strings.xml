@@ -135,12 +135,9 @@
     <string name="lbl_repeat_episodes">Endursendingar</string>
     <string name="lbl_image_size">Myndastødd</string>
     <string name="lbl_my_media">Mínir miðlar</string>
-    <string name="pref_theme_dark">Myrkt (Forsett)</string>
-    <string name="pref_theme_emerald">Klassiskur smaragd</string>
     <string name="pref_about_title">Um</string>
     <string name="pref_external_player">Brúka ytri spælara</string>
     <string name="pref_next_up_timeout_disabled">∞</string>
-    <string name="pref_app_theme">App-snið</string>
     <string name="grid_direction_horizontal">Vatnrøtt</string>
     <string name="grid_direction_vertical">Loddrøtt</string>
     <string name="pref_audio_track_button">Ljóðsporknøttur</string>
@@ -232,7 +229,6 @@
     <string name="sort_accounts_by">Raða kontur eftir</string>
     <string name="pref_accounts">Kontur</string>
     <string name="pref_behavior">Atburður</string>
-    <string name="pref_theme">Snið</string>
     <string name="pref_libraries">Søvn</string>
     <string name="pref_libraries_description">Tillaga hvussu søvn verða víst</string>
     <string name="pref_login">Innritan</string>
@@ -510,7 +506,6 @@
     <string name="color_presets">Tøkir litir</string>
     <string name="pref_crash_report_logs">Umfata gerðalistar</string>
     <string name="home_section_resume_audio">Hald áfram at lurta</string>
-    <string name="pref_theme_muted_purple">Mjúkur purpur</string>
     <string name="lbl_none">Ongan</string>
     <string name="home_section_none">Einki</string>
     <string name="no_program_data">Ongin skrá tøk</string>
@@ -630,7 +625,6 @@
     <string name="lbl_direct_stream_live">Beinleiðis-stroym beinleiðis sjónvarp</string>
     <string name="lbl_tv_filter_status">fyri næstu %1$d tímarnar</string>
     <string name="lbl_display_preferences">Sýnisstillingar</string>
-    <string name="pref_customization_description">Snið, forsíða, snarknappar</string>
     <string name="server_issue_unsupported_version">Ambætaraútgávan %1$s er ikki sínamillumvirkin við hesa útgávuna av appini</string>
     <string name="server_issue_outdated_version">Ambætaraútgávan %1$s er ikki sínamillumvirkin við hesa útgávuna av appini. Vinaliga dagfør til %2$s ella nýggjari</string>
     <string name="server_unsupported_notification">Jellyfin-ambætaraútgávan %1$s er ikki sínamillumvirkin við hesa útgávuna av appini. Vinaliga dagfør til Jellyfin %2$s ella nýggjari til tess at halda á fram at brúka appina.</string>

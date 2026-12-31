@@ -126,12 +126,10 @@ fun CinemaButton(
 	/** Icon after the label, e.g. the chevron of a dropdown. */
 	trailingIcon: Painter? = null,
 	destructive: Boolean = false,
-	compact: Boolean = false,
 ) {
 	Button(
 		onClick = onClick,
-		modifier = if (compact) modifier.height(40.dp) else modifier,
-		contentPadding = if (compact) PaddingValues(horizontal = 6.dp) else ButtonDefaults.ContentPadding,
+		modifier = modifier,
 		enabled = enabled,
 		colors = when {
 			destructive -> ButtonDefaults.colors(contentColor = CinemaColors.Danger)
@@ -142,7 +140,7 @@ fun CinemaButton(
 		if (icon != null) Icon(icon, null, Modifier.size(CinemaDimens.ButtonIcon))
 		Text(
 			text, Modifier.weight(1f, fill = false),
-			fontSize = if (compact) 16.sp else CinemaDimens.ButtonTextSize,
+			fontSize = CinemaDimens.ButtonTextSize,
 			maxLines = 1, overflow = TextOverflow.Ellipsis,
 		)
 		if (trailingIcon != null) Icon(trailingIcon, null, Modifier.size(CinemaDimens.ButtonIcon))

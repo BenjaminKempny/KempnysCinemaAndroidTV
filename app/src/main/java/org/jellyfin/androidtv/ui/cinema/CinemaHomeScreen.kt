@@ -229,7 +229,7 @@ fun CinemaHomeScreen(
 							CinemaView.Collections -> collectionsView(state, actions, posterUrl, railFocusRequester)
 							CinemaView.Genres -> item("genre-browser") {
 								Box(Modifier.fillMaxWidth().height(genreHeight.coerceAtLeast(1.dp))) {
-									GenreBrowser(state, actions, posterUrl, railFocusRequester, this@BoxWithConstraints.maxWidth)
+									GenreBrowser(state, actions, posterUrl, railFocusRequester)
 								}
 							}
 						}

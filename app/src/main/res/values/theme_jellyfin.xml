@@ -15,7 +15,7 @@
         <!-- Search FAB color -->
         <item name="defaultSearchColor">@color/jellyfin_blue</item>
         <!-- Default (non-active) button color -->
-        <item name="android:colorButtonNormal">@color/grey</item>
+        <item name="android:colorButtonNormal">@color/cinema_button</item>
         <item name="buttonDefaultNormalBackground">@color/button_default_normal_background</item>
         <item name="buttonDefaultHighlightBackground">@color/button_default_highlight_background</item>
         <!-- Default (non-active) input -->
@@ -42,7 +42,7 @@
 
         <!-- Rounding Values -->
         <item name="cardRounding">4dp</item>
-        <item name="buttonRounding">3dp</item>
+        <item name="buttonRounding">24dp</item>
         <item name="inputRounding">3dp</item>
         <item name="popupMenuRounding">3dp</item>
 

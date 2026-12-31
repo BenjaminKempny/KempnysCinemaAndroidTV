@@ -15,7 +15,6 @@ import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenti
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationClockScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationScreen
-import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationThemeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationWatchedIndicatorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitleTextStrokeColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesBackgroundColorScreen
@@ -73,7 +72,6 @@ object Routes {
 	const val AUTHENTICATION_SORT_BY = "/authentication/sort-by"
 	const val AUTHENTICATION_AUTO_SIGN_IN = "/authentication/auto-sign-in"
 	const val CUSTOMIZATION = "/customization"
-	const val CUSTOMIZATION_THEME = "/customization/theme"
 	const val CUSTOMIZATION_CLOCK = "/customization/clock"
 	const val CUSTOMIZATION_WATCHED_INDICATOR = "/customization/watch-indicators"
 	const val CUSTOMIZATION_BACKDROP = "/customization/backdrop"
@@ -155,9 +153,6 @@ val routes = mapOf<String, RouteComposable>(
 	Routes.GENRES to { org.jellyfin.androidtv.ui.cinema.GenreSettings() },
 	Routes.CUSTOMIZATION to {
 		SettingsCustomizationScreen()
-	},
-	Routes.CUSTOMIZATION_THEME to {
-		SettingsCustomizationThemeScreen()
 	},
 	Routes.CUSTOMIZATION_CLOCK to {
 		SettingsCustomizationClockScreen()

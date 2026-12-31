@@ -218,13 +218,11 @@
     <string name="pref_subtitles">زیرنویس ها</string>
     <string name="pref_video">ویدئو</string>
     <string name="pref_playback_description">ویدئو، زیرنویس ها، تلویزیون زنده، بعدی</string>
-    <string name="pref_customization_description">قالب، خانه، چیدمان مجدد</string>
     <string name="pref_login_description">سرور ها، حساب ها، ورود خودکار</string>
     <string name="pref_login">ورود</string>
     <string name="pref_libraries_description">نحوه نمایش کتابخانه ها را تغییر دهید</string>
     <string name="pref_libraries">کتابخانه ها</string>
     <string name="pref_home_description">پیکربندی بخش های نمایش داده شده</string>
-    <string name="pref_theme">قالب</string>
     <string name="pref_browsing">گشت و گذار</string>
     <string name="pref_behavior">برخورد</string>
     <string name="pref_accounts">حساب ها</string>
@@ -294,7 +292,6 @@
     <string name="saved_servers">سرور های ذخیره شده</string>
     <string name="press_to_close">برای بستن فشار دهید</string>
     <string name="no_network_permissions">Jellyfin برای عملکرد کامل نیازمند دسترسی شبکه است</string>
-    <string name="pref_theme_muted_purple">بنفش بی صدا</string>
     <string name="lbl_switch_user">تعویض حساب</string>
     <string name="user_picker_last_user_summary">استفاده از آخرین حساب فعال</string>
     <string name="user_picker_last_user_title">بیشترین استفاده شده های اخیر</string>
@@ -364,15 +361,12 @@
     <string name="grid_direction_vertical">عمودی (آزمایشی)</string>
     <string name="grid_direction_horizontal">افقی</string>
     <string name="pref_device_model">مدل دستگاه</string>
-    <string name="pref_app_theme">قالب برنامه</string>
     <string name="pref_next_up_behavior_title">نمایش اطلاعات ویدئوی بعدی</string>
     <string name="watch_now">الان ببین</string>
     <string name="pref_next_up_timeout_disabled">∞</string>
     <string name="pref_next_up_timeout_title">مدت زمان سنج تا پخش بعدی</string>
     <string name="pref_next_up_timeout_summary">چه مدت باید قبل از پخش مورد بعدی صبر کرد</string>
     <string name="pref_about_title">درباره</string>
-    <string name="pref_theme_emerald">زمرد کلاسیک</string>
-    <string name="pref_theme_dark">تیره (پیش فرض)</string>
     <string name="lbl_my_media">رسانه های من</string>
     <string name="lbl_image_size">اندازه تصویر</string>
     <string name="lbl_image_type">نوع تصویر</string>

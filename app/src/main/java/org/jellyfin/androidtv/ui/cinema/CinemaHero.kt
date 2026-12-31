@@ -179,8 +179,7 @@ fun CinemaHero(
 		) {
 			Text(
 				text = stringResource(R.string.cinema_spotlight).uppercase(),
-				// Light palette: a warm apricot eyebrow, still readable on the dark scrim.
-				color = if (CinemaThemeState.isLight) CinemaPastel.Apricot else CinemaColors.OnMediaMuted,
+				color = CinemaColors.Apricot,
 				fontSize = CinemaDimens.EyebrowSize,
 				fontWeight = FontWeight.SemiBold,
 				letterSpacing = 0.22.em,
@@ -249,13 +248,11 @@ fun CinemaHero(
 						icon = painterResource(R.drawable.ic_arrow_back),
 						contentDescription = stringResource(R.string.cinema_previous),
 						onClick = { index = (index - 1 + items.size) % items.size },
-						size = 44.dp,
 					)
 					CinemaIconButton(
 						icon = painterResource(R.drawable.ic_arrow_forward),
 						contentDescription = stringResource(R.string.cinema_next),
 						onClick = { index = (index + 1) % items.size },
-						size = 44.dp,
 					)
 				}
 			}

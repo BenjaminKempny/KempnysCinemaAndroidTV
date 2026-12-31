@@ -23,6 +23,7 @@ import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.cinema.CinemaColors
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -109,7 +110,7 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 		item {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.lbl_remove_server)) },
+				headingContent = { Text(stringResource(R.string.lbl_remove_server), color = CinemaColors.Danger) },
 				captionContent = { Text(stringResource(R.string.lbl_remove_users)) },
 				onClick = {
 					lifecycleScope.launch {

@@ -9,10 +9,8 @@ import org.jellyfin.androidtv.data.sdns.SdnsMovieQuery
 import org.jellyfin.androidtv.data.sdns.SdnsRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.cinema.CinemaTheme
-import org.jellyfin.androidtv.ui.cinema.CinemaThemeState
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.koin.android.ext.android.inject
 import timber.log.Timber
 
 /**
@@ -20,8 +18,6 @@ import timber.log.Timber
  * returns to after a movie finished.
  */
 class SdnsRatingActivity : FragmentActivity() {
-	private val userPreferences by inject<UserPreferences>()
-
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
@@ -34,8 +30,6 @@ class SdnsRatingActivity : FragmentActivity() {
 			finish()
 			return
 		}
-
-		CinemaThemeState.isLight = userPreferences[UserPreferences.cinemaLightThemeEnabled]
 
 		setContent {
 			CinemaTheme {

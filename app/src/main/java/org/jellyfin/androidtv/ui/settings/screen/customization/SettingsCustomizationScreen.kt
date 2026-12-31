@@ -1,11 +1,16 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Icon
@@ -13,13 +18,40 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
-import org.jellyfin.androidtv.ui.cinema.CinemaThemeState
+import org.jellyfin.androidtv.ui.cinema.CinemaButton
+import org.jellyfin.androidtv.ui.cinema.CinemaColors
+import org.jellyfin.androidtv.ui.cinema.setCinemaLightTheme
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.koin.compose.koinInject
+
+@Composable
+internal fun CinemaThemePicker(preferences: UserPreferences) {
+	ListSection(
+		headingContent = { Text(stringResource(R.string.pref_app_theme)) },
+		trailingContent = {
+			Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+				for (light in listOf(false, true)) {
+					val chosen = CinemaColors.isLight == light
+					CinemaButton(
+						text = stringResource(if (light) R.string.pref_theme_light else R.string.pref_theme_dark),
+						onClick = {
+							preferences[UserPreferences.cinemaLightThemeEnabled] = light
+							setCinemaLightTheme(light)
+						},
+						primary = chosen,
+						icon = if (chosen) painterResource(R.drawable.ic_check) else null,
+						modifier = Modifier.focusKey(if (light) "theme_light" else "theme_dark")
+							.semantics { selected = chosen },
+					)
+				}
+			}
+		},
+	)
+}
 
 @Composable
 fun SettingsCustomizationScreen() {
@@ -34,32 +66,7 @@ fun SettingsCustomizationScreen() {
 			)
 		}
 
-		item {
-			var appTheme by rememberPreference(userPreferences, UserPreferences.appTheme)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_app_theme)) },
-				captionContent = { Text(stringResource(appTheme.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_THEME) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_THEME)
-			)
-		}
-
-		item {
-			var cinemaLightThemeEnabled by rememberPreference(userPreferences, UserPreferences.cinemaLightThemeEnabled)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cinema_light_theme)) },
-				trailingContent = { Checkbox(checked = cinemaLightThemeEnabled) },
-				captionContent = { Text(stringResource(R.string.pref_cinema_light_theme_description)) },
-				onClick = {
-					cinemaLightThemeEnabled = !cinemaLightThemeEnabled
-					// Apply immediately so the cinema screens behind the settings dialog update.
-					CinemaThemeState.isLight = cinemaLightThemeEnabled
-				},
-				modifier = Modifier.focusKey("cinema_light_theme")
-			)
-		}
+		item { CinemaThemePicker(userPreferences) }
 
 		item {
 			var performanceMode by rememberPreference(userPreferences, UserPreferences.cinemaPerformanceModeEnabled)

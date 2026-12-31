@@ -4,7 +4,8 @@
     android:id="@+id/button"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="@drawable/jellyfin_button_minimal"
-    android:foreground="@drawable/ripple"
+    android:background="@drawable/button_default_back"
+    android:textColor="@drawable/button_default_text"
+    android:stateListAnimator="@animator/cinema_button"
     android:minWidth="30dp"
     android:minHeight="35dp" />

@@ -271,8 +271,6 @@
     <string name="lbl_image_type">ประเภทรูปภาพ</string>
     <string name="lbl_image_size">ขนาดรูปภาพ</string>
     <string name="lbl_my_media">สื่อของฉัน</string>
-    <string name="pref_theme_dark">มืด (เริ่มต้น)</string>
-    <string name="pref_theme_emerald">เขียวมรกตคลาสสิก</string>
     <string name="pref_about_title">เกี่ยวกับ</string>
     <string name="pref_external_player">ใช้เครื่องเล่นภายนอก</string>
     <string name="pref_next_up_timeout_summary">ระยะเวลาที่ต้องรอก่อนเล่นรายการถัดไป</string>
@@ -280,7 +278,6 @@
     <string name="watch_now">รับชมตอนนี้</string>
     <string name="pref_next_up_behavior_title">แสดงข้อมูลวิดีโอถัดไป</string>
     <string name="pref_still_watching_behavior_title">แสดงป๊อปอัปแจ้งเตือนเมื่อไม่มีการใช้งาน</string>
-    <string name="pref_app_theme">ธีมแอป</string>
     <string name="pref_device_model">รุ่นอุปกรณ์</string>
     <string name="grid_direction">ทิศทางตาราง</string>
     <string name="grid_direction_horizontal">แนวนอน</string>
@@ -365,7 +362,6 @@
     <string name="user_picker_last_user_title">ใช้งานล่าสุด</string>
     <string name="user_picker_last_user_summary">ใช้บัญชีที่มีการใช้งานล่าสุด</string>
     <string name="lbl_switch_user">สลับบัญชี</string>
-    <string name="pref_theme_muted_purple">ม่วงโทนหม่น</string>
     <string name="no_network_permissions">Jellyfin จำเป็นต้องได้รับอนุญาตสิทธิ์เครือข่ายเพื่อทำงาน</string>
     <string name="press_to_close">กดเพื่อปิด</string>
     <string name="saved_servers">เซิร์ฟเวอร์ที่บันทึกไว้</string>
@@ -437,7 +433,6 @@
     <string name="pref_accounts">บัญชี</string>
     <string name="pref_behavior">พฤติกรรมการทำงาน</string>
     <string name="pref_browsing">การเรียกดู</string>
-    <string name="pref_theme">ธีม</string>
     <string name="pref_home_description">กำหนดค่าส่วนที่แสดงผล</string>
     <string name="lbl_episode_number">E%1$d</string>
     <string name="lbl_episode_range">E%1$d–%2$d</string>
@@ -447,7 +442,6 @@
     <string name="pref_libraries_description">เปลี่ยนรูปแบบการแสดงผลคลังสื่อ</string>
     <string name="pref_login">เข้าสู่ระบบ</string>
     <string name="pref_login_description">เซิร์ฟเวอร์, บัญชี, การเข้าสู่ระบบอัตโนมัติ</string>
-    <string name="pref_customization_description">ธีม, หน้าหลัก, การกำหนดปุ่มใหม่</string>
     <string name="pref_playback_description">วิดีโอ, คำบรรยาย, รายการสดทางทีวี, ถัดไป</string>
     <string name="pref_video">วิดีโอ</string>
     <string name="pref_audio">เสียง</string>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
@@ -16,10 +15,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.cinema.CinemaDimens
 
 object ButtonDefaults {
-	val Shape: Shape = CircleShape
-	val ContentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+	val Shape: Shape = CinemaDimens.PillShape
+	val ContentPadding: PaddingValues = PaddingValues(horizontal = CinemaDimens.ButtonPadding, vertical = 8.dp)
 
 	@ReadOnlyComposable
 	@Composable
@@ -106,10 +106,10 @@ private fun ButtonRow(
 	modifier = Modifier
 		.defaultMinSize(
 			minWidth = 58.dp,
-			minHeight = 40.dp
+			minHeight = CinemaDimens.ButtonHeight
 		)
 		.padding(contentPadding),
-	horizontalArrangement = Arrangement.Center,
+	horizontalArrangement = Arrangement.spacedBy(CinemaDimens.ButtonGap, Alignment.CenterHorizontally),
 	verticalAlignment = Alignment.CenterVertically,
 	content = content
 )

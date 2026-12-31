@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -176,13 +176,10 @@ private fun GenreHighlights(category: GenreCategory, first: FocusRequester, rail
 	BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
 		val side = minOf(240.dp, (maxWidth - gap) / 2)
 		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-			val tileSize = if (others.singleOrNull()?.kind == HighlightKind.Random) {
-				Modifier.weight(1f).height(side)
-			} else Modifier.size(side)
-			HighlightTile(top, tileSize.focusRequester(first).railOnLeft(rail, true), true, open)
+			val topSize = if (others.size > 1) Modifier.width(side) else Modifier.weight(1f)
+			HighlightTile(top, topSize.height(side).focusRequester(first).railOnLeft(rail, true), true, open)
 			if (others.isNotEmpty()) {
-				val size = if (others.size == 1) tileSize else Modifier.weight(1f).height(side)
-				Column(size, verticalArrangement = Arrangement.spacedBy(gap)) {
+				Column(Modifier.weight(1f).height(side), verticalArrangement = Arrangement.spacedBy(gap)) {
 					others.forEach { highlight ->
 						HighlightTile(highlight, Modifier.fillMaxWidth().weight(1f), others.size == 1, open)
 					}

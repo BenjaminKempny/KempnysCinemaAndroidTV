@@ -2,22 +2,20 @@ package org.jellyfin.androidtv.ui.base.popover
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
@@ -26,13 +24,15 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
+import org.jellyfin.androidtv.ui.cinema.CinemaDimens
 
 @Composable
 fun PopoverMenu(
 	modifier: Modifier = Modifier,
-	paddingValues: PaddingValues = PaddingValues(4.dp),
+	paddingValues: PaddingValues = PaddingValues(12.dp),
 	content: @Composable ColumnScope.() -> Unit,
 ) = Column(
+	verticalArrangement = Arrangement.spacedBy(12.dp),
 	modifier = Modifier
 		.padding(paddingValues)
 		.width(IntrinsicSize.Max)
@@ -45,7 +45,7 @@ fun PopoverMenu(
 fun PopoverMenuItem(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
-	shape: Shape = RoundedCornerShape(3.dp),
+	shape: Shape = ButtonDefaults.Shape,
 	content: @Composable RowScope.() -> Unit,
 ) = Button(
 	onClick = onClick,
@@ -53,9 +53,6 @@ fun PopoverMenuItem(
 		.fillMaxWidth()
 		.then(modifier),
 	shape = shape,
-	colors = ButtonDefaults.colors(
-		containerColor = Color.Transparent,
-	),
 ) {
 	content()
 }
@@ -79,11 +76,9 @@ fun PopoverMenuCheckboxItem(
 		imageVector = ImageVector.vectorResource(R.drawable.ic_check),
 		contentDescription = null,
 		modifier = Modifier
-			.size(16.dp)
+			.size(CinemaDimens.ButtonIcon)
 			.alpha(alpha),
 	)
-
-	Spacer(Modifier.width(16.dp))
 
 	content()
 }

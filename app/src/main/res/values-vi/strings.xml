@@ -226,12 +226,9 @@
     <string name="grid_direction_horizontal">Ngang</string>
     <string name="grid_direction">Hướng lưới</string>
     <string name="pref_device_model">Mẫu thiết bị</string>
-    <string name="pref_app_theme">Chủ đề ứng dụng</string>
     <string name="watch_now">Xem bây giờ</string>
     <string name="pref_next_up_timeout_title">Thời lượng hẹn giờ tiếp theo</string>
     <string name="pref_next_up_timeout_summary">Chờ bao lâu trước khi phát mục tiếp theo</string>
-    <string name="pref_theme_emerald">Ngọc lục bảo cổ điển</string>
-    <string name="pref_theme_dark">Tối (Mặc định)</string>
     <string name="lbl_my_media">Phương tiện của tôi</string>
     <string name="lbl_image_size">Kích cỡ ảnh</string>
     <string name="lbl_image_type">Lọai hình ảnh</string>
@@ -330,7 +327,6 @@
     <string name="welcome_title">Chào mừng bạn đến với Jellyfin!</string>
     <string name="saved_servers">Máy chủ đã lưu</string>
     <string name="press_to_close">Nhấn để đóng</string>
-    <string name="pref_theme_muted_purple">Tím im lặng</string>
     <string name="pref_next_up_behavior_title">Hiển thị thông tin video tiếp theo</string>
     <string name="enable_playback_module_description">Đây là một tính năng thử nghiệm. Không có hỗ trợ nào được cung cấp.</string>
     <string name="lbl_fit">Bình thường</string>
@@ -381,7 +377,6 @@
     <string name="pref_direct_stream_live_off">Chuyển mã được sử dụng khi cần thiết</string>
     <string name="pref_subtitles">Phụ đề</string>
     <string name="pref_playback_description">Video, phụ đề, truyền hình trực tiếp, tiếp theo</string>
-    <string name="pref_customization_description">Chủ đề, trang chủ, ánh xạ lại</string>
     <string name="pref_login_description">Máy chủ, tài khoản, đăng nhập tự động</string>
     <string name="pref_login">Đăng nhập</string>
     <string name="pref_libraries_description">Thay đổi cách các thư viện được hiển thị</string>
@@ -391,7 +386,6 @@
     <string name="sort_accounts_by">Sắp xếp tài khoản theo</string>
     <string name="pref_customization">Tùy biến</string>
     <string name="lbl_playback_speed">Tốc độ phát lại</string>
-    <string name="pref_theme">Chủ đề</string>
     <string name="pref_browsing">Duyệt</string>
     <string name="pref_behavior">Hành vi</string>
     <string name="action_connect">Kết nối</string>

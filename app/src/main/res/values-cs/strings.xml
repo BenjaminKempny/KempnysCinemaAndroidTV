@@ -222,9 +222,6 @@
     <string name="watch_now">Sledovat nyní</string>
     <string name="pref_next_up_timeout_title">Doba před přehráním další na řadě</string>
     <string name="pref_next_up_timeout_summary">Jak dlouho čekat před přehráním další položky</string>
-    <string name="pref_app_theme">Motiv aplikace</string>
-    <string name="pref_theme_dark">Tmavý (Výchozí)</string>
-    <string name="pref_theme_emerald">Klasická smaragdová</string>
     <string name="grid_direction_vertical">Svisle</string>
     <string name="grid_direction_horizontal">Vodorovně</string>
     <string name="grid_direction">Směr mřížky</string>
@@ -309,7 +306,6 @@
     <string name="auto_sign_in">Automatické přihlášení</string>
     <string name="lbl_switch_user">Přepnout účet</string>
     <string name="no_network_permissions">Jellyfin ke svému fungování vyžaduje síťová oprávnění</string>
-    <string name="pref_theme_muted_purple">Tlumená fialová</string>
     <string name="press_to_close">Stisknutím zavřete</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
@@ -389,13 +385,11 @@
     <string name="pref_subtitles">Titulky</string>
     <string name="pref_video">Video</string>
     <string name="pref_playback_description">Video, titulky, živé vysílání, další na řadě</string>
-    <string name="pref_customization_description">Motiv, domovská stránka, změna mapování</string>
     <string name="pref_login_description">Servery, účty, automatické přihlášení</string>
     <string name="pref_login">Přihlášení</string>
     <string name="pref_libraries_description">Změnit, jak se zobrazují knihovny</string>
     <string name="pref_libraries">Knihovny</string>
     <string name="pref_home_description">Konfigurovat zobrazené sekce</string>
-    <string name="pref_theme">Motiv</string>
     <string name="pref_browsing">Procházení</string>
     <string name="pref_behavior">Chování</string>
     <string name="pref_accounts">Účty</string>

@@ -117,6 +117,7 @@ fun CinemaRail(
 				modifier = Modifier
 					.offset { IntOffset(0, pillOffset.roundToPx()) }
 					.size(CinemaDimens.RailItemSize)
+					.cinemaFocusRing(focusedItem != null, CinemaDimens.RailItemSize / 2)
 					.clip(CinemaDimens.PillShape)
 					.background(pillColor),
 			)

@@ -170,6 +170,7 @@ private fun ContentWarningTile(
 
 	Column(
 		modifier = modifier
+			.cinemaFocusRing(focused)
 			.clip(CinemaDimens.CardShape)
 			.background(
 				CinemaColors.Surface.copy(
@@ -181,12 +182,8 @@ private fun ContentWarningTile(
 				)
 			)
 			.border(
-				width = if (focused || selected) 2.dp else 1.dp,
-				color = when {
-					focused -> CinemaColors.Focus
-					selected -> severityColor
-					else -> CinemaColors.Border
-				},
+				width = if (selected) 2.dp else 1.dp,
+				color = if (selected) severityColor else CinemaColors.Border,
 				shape = CinemaDimens.CardShape,
 			)
 			.onFocusChanged { focused = it.isFocused }
@@ -302,13 +299,10 @@ private fun ContentWarningTopicCard(content: @Composable () -> Unit) {
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(start = 24.dp)
+			.cinemaFocusRing(focused)
 			.clip(CinemaDimens.CardShape)
 			.background(CinemaColors.Surface.copy(alpha = if (focused) 0.7f else 0.45f))
-			.border(
-				width = if (focused) 2.dp else 1.dp,
-				color = if (focused) CinemaColors.Focus else CinemaColors.Border,
-				shape = CinemaDimens.CardShape,
-			)
+			.border(1.dp, CinemaColors.Border, CinemaDimens.CardShape)
 			.onFocusChanged { focused = it.isFocused }
 			.focusable(),
 	) {

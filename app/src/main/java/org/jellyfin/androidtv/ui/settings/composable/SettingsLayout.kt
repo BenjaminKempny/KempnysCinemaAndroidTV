@@ -36,7 +36,6 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalShapes
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.cinema.CinemaColors
-import org.jellyfin.androidtv.ui.cinema.CinemaThemeState
 import org.jellyfin.design.Tokens
 
 /**
@@ -68,7 +67,6 @@ fun SettingsPageLayout(
 	modifier: Modifier = Modifier,
 	content: @Composable BoxScope.() -> Unit,
 ) {
-	val isLight = CinemaThemeState.isLight
 	val colorScheme = JellyfinTheme.colorScheme
 	val cardShape = RoundedCornerShape(28.dp)
 
@@ -97,8 +95,7 @@ fun SettingsPageLayout(
 						.size(44.dp)
 						.clip(RoundedCornerShape(14.dp))
 						.background(
-							if (isLight) Brush.linearGradient(listOf(Color(0xFFE6DFF8), Color(0xFFFCE3EC)))
-							else Brush.linearGradient(listOf(colorScheme.listButtonFocused, colorScheme.surface))
+							Brush.linearGradient(listOf(colorScheme.listButtonFocused, colorScheme.surface))
 						),
 					contentAlignment = Alignment.Center,
 				) {
@@ -128,11 +125,11 @@ fun SettingsPageLayout(
 					.weight(1f)
 					.clip(cardShape)
 					.background(
-						if (isLight) Color(0x99FFFFFF) else colorScheme.surface.copy(alpha = 0.85f)
+						colorScheme.surface.copy(alpha = 0.85f)
 					)
 					.border(
 						width = 1.dp,
-						color = if (isLight) Color(0xCCFFFFFF) else Color(0x1FFFFFFF),
+						color = Color(0x1FFFFFFF),
 						shape = cardShape,
 					)
 					.padding(horizontal = 12.dp, vertical = 8.dp)

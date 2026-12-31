@@ -29,7 +29,6 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
-import org.jellyfin.androidtv.util.applyTheme
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
@@ -42,8 +41,6 @@ class MainActivity : FragmentActivity() {
 	private val workManager by inject<WorkManager>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		applyTheme()
-
 		super.onCreate(savedInstanceState)
 
 		if (!validateAuthentication()) return
@@ -82,8 +79,6 @@ class MainActivity : FragmentActivity() {
 		super.onResume()
 
 		if (!validateAuthentication()) return
-
-		applyTheme()
 
 		interactionTrackerViewModel.activityPaused = false
 	}

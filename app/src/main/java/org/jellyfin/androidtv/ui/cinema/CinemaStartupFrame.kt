@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -150,10 +149,7 @@ internal fun CinemaStartupHeader(
 	Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
 		Box(Modifier.fillMaxWidth()) {
 			Image(
-				painter = painterResource(
-					if (CinemaThemeState.isLight) R.drawable.kempnys_logo_header_light
-					else R.drawable.kempnys_logo_header
-				),
+				painter = painterResource(R.drawable.kempnys_logo),
 				contentDescription = null,
 				modifier = Modifier
 					.align(Alignment.CenterStart)
@@ -193,15 +189,10 @@ fun CinemaStartupUserCard(
 	val interactionSource = remember { MutableInteractionSource() }
 	var focused by remember { mutableStateOf(false) }
 
-	val border by animateColorAsState(
-		targetValue = if (focused) CinemaColors.Focus else CinemaColors.Border,
-		animationSpec = CinemaMotion.buttonFocus(),
-		label = "cinemaStartupUserBorder",
-	)
-
 	Column(
 		modifier = modifier
 			.width(CinemaDimens.RowCardWidth)
+			.cinemaFocusRing(focused)
 			.clip(CinemaDimens.CardShape)
 			.onFocusChanged { focused = it.isFocused }
 			.combinedClickable(
@@ -219,7 +210,7 @@ fun CinemaStartupUserCard(
 				.size(USER_AVATAR_SIZE)
 				.clip(CinemaDimens.PillShape)
 				.background(CinemaColors.CardPlaceholder)
-				.border(if (focused) 3.dp else 2.dp, border, CinemaDimens.PillShape),
+				.border(1.dp, CinemaColors.Border, CinemaDimens.PillShape),
 			contentAlignment = Alignment.Center,
 		) {
 			when {
@@ -292,7 +283,8 @@ fun CinemaTextInput(
 			visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
 			modifier = Modifier
 				.width(width)
-				.height(CinemaDimens.ButtonHeight + 8.dp)
+				.height(CinemaDimens.ButtonHeight)
+				.cinemaFocusRing(focused, CinemaDimens.ButtonHeight / 2)
 				.focusProperties { canFocus = enabled }
 				.onFocusChanged { focused = it.isFocused },
 			keyboardActions = KeyboardActions { onImeAction() },
@@ -313,12 +305,8 @@ fun CinemaTextInput(
 						.fillMaxSize()
 						.clip(CinemaDimens.PillShape)
 						.background(if (focused) CinemaColors.ButtonFocused else CinemaColors.Button)
-						.border(
-							width = if (focused) 2.dp else 1.dp,
-							color = if (focused) CinemaColors.Focus else CinemaColors.Border,
-							shape = CinemaDimens.PillShape,
-						)
-						.padding(horizontal = 22.dp),
+						.border(1.dp, CinemaColors.Border, CinemaDimens.PillShape)
+						.padding(horizontal = CinemaDimens.ButtonPadding),
 				) {
 					Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
 						innerTextField()

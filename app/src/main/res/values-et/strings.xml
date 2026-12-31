@@ -162,14 +162,11 @@
     <string name="lbl_tv_channel_status">%1$d / %2$d kanalist</string>
     <string name="episode_missing_message">See episood puudub su meediakogust. Kas soovid selle vahele jätta ja jätkata järgmisega?</string>
     <string name="pref_next_up_timeout_summary">Ooteaeg enne järgmise üksuse esitamist</string>
-    <string name="pref_app_theme">Rakenduse teema</string>
     <string name="lbl_Reset">Lähtesta</string>
     <string name="lbl_resume_from">Jätka alates %1$s</string>
     <string name="lbl_song_title">Loo nimi</string>
     <string name="lbl_new_episodes">Uued episoodid</string>
     <string name="lbl_colored_backgrounds">Värvikoodiga taustad</string>
-    <string name="pref_theme_dark">Tume (Vaikimisi)</string>
-    <string name="pref_theme_emerald">Klassikaline smaragd</string>
     <string name="lbl_image_size">Pildi suurus</string>
     <string name="pref_about_title">Teave</string>
     <string name="watch_now">Vaata nüüd</string>
@@ -345,7 +342,6 @@
     <string name="color_white">Valge</string>
     <string name="color_red">Punane</string>
     <string name="server_issue_timeout">Ühendus aegunud</string>
-    <string name="pref_customization_description">Teema, kodu, ümberkaardistamine</string>
     <string name="home_section_resume_book">Jätka lugemist</string>
     <string name="action_login">Logi sisse</string>
     <string name="action_use_password">Kasuta parooli</string>
@@ -419,7 +415,6 @@
     <string name="pref_enable_media_management">Luba meediahaldus</string>
     <string name="pref_screensaver_inapp_timeout">Käivita ekraanisäästja pärast</string>
     <string name="lbl_hidden">Peidetud</string>
-    <string name="pref_theme_muted_purple">Summutatud lilla</string>
     <string name="lbl_starting_early_ending_after">Algab %1$s varem ja lõpeb %2$s pärast ajakava</string>
     <string name="lbl_starting_on_schedule_ending_after">Algab ajakava järgi ja lõpeb %1$s pärast ajakava</string>
     <string name="lbl_on_any_channel">Igal kanalil</string>
@@ -427,7 +422,6 @@
     <string name="lbl_record_only_new">Salvestab ainult uusi episoode</string>
     <string name="lbl_time_range">%1$s-%2$s</string>
     <string name="home_section_library">Minu meedia</string>
-    <string name="pref_theme">Teema</string>
     <string name="item_delete_confirm_message">Kas olete kindel, et soovite selle üksuse serverist kustutada\? Seda toimingut ei saa tagasi võtta.</string>
     <string name="turn_off">Lülitage see valik välja</string>
     <string name="lbl_playback_control_ends">Lõppeb %1$s</string>

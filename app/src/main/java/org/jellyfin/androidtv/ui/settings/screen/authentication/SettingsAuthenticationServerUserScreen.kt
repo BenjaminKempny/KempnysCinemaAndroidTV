@@ -18,6 +18,7 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.cinema.CinemaColors
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
@@ -53,7 +54,7 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 		item {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_logout), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.lbl_sign_out)) },
+				headingContent = { Text(stringResource(R.string.lbl_sign_out), color = CinemaColors.Danger) },
 				captionContent = { Text(stringResource(R.string.lbl_sign_out_content)) },
 				onClick = {
 					lifecycleScope.launch {
@@ -68,7 +69,7 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 		item {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_delete), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.lbl_remove)) },
+				headingContent = { Text(stringResource(R.string.lbl_remove), color = CinemaColors.Danger) },
 				captionContent = { Text(stringResource(R.string.lbl_remove_user_content)) },
 				onClick = {
 					lifecycleScope.launch {

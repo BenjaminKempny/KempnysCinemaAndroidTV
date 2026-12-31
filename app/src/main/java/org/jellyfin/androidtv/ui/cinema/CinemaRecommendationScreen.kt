@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.cinema
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -10,14 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.hoverable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,7 +23,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,7 +46,6 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -63,7 +54,6 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.selected
@@ -75,14 +65,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.button.ButtonBase
 import org.jellyfin.sdk.model.api.BaseItemDto
 import kotlin.math.sin
 
-private val cardShape = RoundedCornerShape(15.dp)
-private val easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
-private val brand = Brush.linearGradient(listOf(CinemaPastel.LavenderDeep, CinemaPastel.PeachDeep))
+private val cardShape = CinemaDimens.CardShape
+private val easing = CinemaMotion.EaseOutQuint
 private const val STEP_MS = 340
 
 @Composable
@@ -143,11 +132,11 @@ internal fun CinemaRecommendationScreen(
 							step == RecommendationStep.Result -> Results(state, actions, target, width, posterUrl, quiz::backdropUrl)
 							step == RecommendationStep.Empty -> {
 								Hint(stringResource(R.string.reco_result_empty))
-								QuizButton(R.string.reco_restart, quiz::restart, Modifier.focusRequester(target), primary = true)
+								CinemaButton(stringResource(R.string.reco_restart), quiz::restart, Modifier.focusRequester(target), primary = true)
 							}
 							step == RecommendationStep.Error -> {
 								Hint(stringResource(if (state.era == null) R.string.genre_error else R.string.reco_error))
-								QuizButton(R.string.genre_retry, quiz::retry, Modifier.focusRequester(target), primary = true)
+								CinemaButton(stringResource(R.string.genre_retry), quiz::retry, Modifier.focusRequester(target), primary = true)
 							}
 							step == RecommendationStep.Genres -> GenrePicker(state, quiz, target, width)
 							else -> Questions(state, quiz, target, width)
@@ -189,18 +178,18 @@ private fun QuizHeader(state: RecommendationState, quiz: CinemaRecommendationVie
 				Box(Modifier.fillMaxSize().graphicsLayer {
 					transformOrigin = TransformOrigin(0f, .5f)
 					scaleX = progress.value
-				}.background(brand, CinemaDimens.PillShape))
+				}.background(CinemaColors.Progress, CinemaDimens.PillShape))
 			}
 			Hint(stringResource(R.string.reco_question_of, question, 4))
 		}
 	} else if (state.step == RecommendationStep.Result) {
 		Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
 			Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-				QuizButton(R.string.reco_reshuffle, quiz::reshuffle, primary = true, icon = R.drawable.ic_shuffle)
+				CinemaButton(stringResource(R.string.reco_reshuffle), quiz::reshuffle, primary = true, icon = painterResource(R.drawable.ic_shuffle))
 			}
-			Box(Modifier.weight(1.7f)) { ResultTitle(state.results.size) }
+			Box(Modifier.weight(1.35f)) { ResultTitle(state.results.size) }
 			Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-				QuizButton(R.string.reco_restart, quiz::restart)
+				CinemaButton(stringResource(R.string.reco_restart), quiz::restart)
 			}
 		}
 	}
@@ -258,16 +247,21 @@ private fun Questions(state: RecommendationState, quiz: CinemaRecommendationView
 		Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
 			items.forEachIndexed { index, answer ->
 				val focus = if (row * columns + index == focusIndex) Modifier.focusRequester(target) else Modifier
-				Column(
-					Modifier.size(size).then(focus).quizClick(answer.select, tile = true)
-						.border(1.dp, CinemaColors.Border, cardShape).padding(7.dp),
-					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+				ButtonBase(
+					onClick = answer.select,
+					modifier = Modifier.size(size).then(focus).semantics { selected = answer.chosen },
+					shape = cardShape,
 				) {
-					Text(answer.emoji, fontSize = 24.sp)
-					Text(stringResource(answer.label), color = CinemaColors.Text, fontSize = 14.sp,
-						lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-					Text(answer.hint, color = CinemaColors.Muted, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+					Column(
+						Modifier.fillMaxSize().padding(7.dp),
+						horizontalAlignment = Alignment.CenterHorizontally,
+						verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+					) {
+						Text(answer.emoji, fontSize = 24.sp)
+						Text(stringResource(answer.label), fontSize = 14.sp,
+							lineHeight = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+						Text(answer.hint, fontSize = 11.sp, lineHeight = 13.sp, textAlign = TextAlign.Center)
+					}
 				}
 			}
 		}
@@ -278,34 +272,29 @@ private fun Questions(state: RecommendationState, quiz: CinemaRecommendationView
 private fun GenrePicker(state: RecommendationState, quiz: CinemaRecommendationViewModel, target: FocusRequester, width: Dp) {
 	Hint(stringResource(R.string.reco_genre_subtitle))
 	val preferred = state.availableGenres.indexOfFirst { it in state.selectedGenres }.coerceAtLeast(0)
-	val gap = 8.dp
-	val columns = ((width + gap) / (126.dp + gap)).toInt().coerceIn(1, 5)
-	val cellWidth = minOf(142.dp, (width + gap) / columns - gap)
+	val gap = 12.dp
+	val columns = ((width + gap) / (190.dp + gap)).toInt().coerceIn(1, 4)
+	val cellWidth = minOf(240.dp, (width + gap) / columns - gap)
 	Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap)) {
 		state.availableGenres.chunked(columns).forEachIndexed { row, genres ->
 			Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
 				genres.forEachIndexed { col, genre ->
 					val chosen = genre in state.selectedGenres
 					val focus = if (row * columns + col == preferred) Modifier.focusRequester(target) else Modifier
-					Box(
-						focus.width(cellWidth).height(44.dp).semantics { selected = chosen }
-							.quizClick({ quiz.toggleGenre(genre) })
-							.background(if (chosen) CinemaPastel.LavenderDeep else CinemaColors.Surface, CinemaDimens.PillShape)
-							.border(1.dp, if (chosen) Color.Transparent else CinemaColors.BorderStrong, CinemaDimens.PillShape)
-							.padding(horizontal = 9.dp),
-						contentAlignment = Alignment.Center,
-					) {
-						Text(genre, color = if (chosen) Color.White else CinemaColors.Text,
-							fontSize = 14.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
-							textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
-					}
+					CinemaButton(
+						text = genre,
+						onClick = { quiz.toggleGenre(genre) },
+						modifier = focus.width(cellWidth).semantics { selected = chosen },
+						primary = chosen,
+						icon = if (chosen) painterResource(R.drawable.ic_check) else null,
+					)
 				}
 			}
 		}
 	}
-	Row(Modifier.widthIn(max = 340.dp).fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-		QuizButton(R.string.reco_clear_genres, quiz::clearGenres, Modifier.weight(1f), flat = true)
-		QuizButton(R.string.cinema_next, quiz::next, Modifier.weight(1f), primary = true, flat = true)
+	Row(Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+		CinemaButton(stringResource(R.string.reco_clear_genres), quiz::clearGenres, Modifier.weight(1f))
+		CinemaButton(stringResource(R.string.cinema_next), quiz::next, Modifier.weight(1f), primary = true)
 	}
 }
 
@@ -324,7 +313,7 @@ private fun Shuffle(target: FocusRequester) {
 					translationY = sin(2f * angle) * 10.dp.toPx()
 					rotationZ = spread * 12f
 				}.size(72.dp, 108.dp).shadow(10.dp, CinemaDimens.CardShape)
-					.background(if (CinemaThemeState.isLight) CinemaPastel.LavenderSoft else CinemaColors.Surface)
+					.background(CinemaColors.Surface)
 					.border(1.dp, CinemaColors.Border, CinemaDimens.CardShape),
 				contentAlignment = Alignment.Center,
 			) { Text(emoji, fontSize = 28.sp) }
@@ -407,16 +396,22 @@ private fun MovieCard(
 				}
 			}
 		}
-		Column(Modifier.padding(10.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+		Column(Modifier.padding(14.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
 			Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 				movie.genres.orEmpty().sortedByDescending { it in result.matchedGenres }.take(3).forEach {
 					Chip(it, it in result.matchedGenres, Modifier.weight(1f, fill = false))
 				}
 			}
 			Spacer(Modifier.weight(1f))
-			Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-				QuizButton(R.string.lbl_play, { actions.onPlayItem(movie) }, Modifier.weight(1f).then(playFocus), true, R.drawable.ic_play)
-				QuizButton(R.string.cinema_details, { actions.onOpenItem(movie) }, Modifier.weight(1f), icon = R.drawable.ic_info)
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+				CinemaIconButton(
+					painterResource(R.drawable.ic_play), stringResource(R.string.lbl_play),
+					{ actions.onPlayItem(movie) }, playFocus,
+				)
+				CinemaIconButton(
+					painterResource(R.drawable.ic_info), stringResource(R.string.cinema_details),
+					{ actions.onOpenItem(movie) },
+				)
 			}
 		}
 	}
@@ -424,60 +419,12 @@ private fun MovieCard(
 
 @Composable
 private fun Chip(label: String, match: Boolean, modifier: Modifier = Modifier) {
-	val fill = if (match) CinemaPastel.LavenderDeep else Color.Transparent
+	val fill = if (match) CinemaColors.Accent else Color.Transparent
 	Text(
 		label, modifier.background(fill, CinemaDimens.PillShape).border(1.dp, CinemaColors.Border, CinemaDimens.PillShape)
 			.padding(horizontal = 6.dp, vertical = 3.dp),
-		color = if (match) Color.White else CinemaColors.TextSoft, fontSize = 11.sp,
+		color = if (match) CinemaColors.AccentText else CinemaColors.TextSoft, fontSize = 11.sp,
 		maxLines = 1, overflow = TextOverflow.Ellipsis,
 		fontWeight = if (match) FontWeight.Bold else FontWeight.Normal,
 	)
-}
-
-@Composable
-private fun QuizButton(
-	label: Int,
-	click: () -> Unit,
-	modifier: Modifier = Modifier,
-	primary: Boolean = false,
-	icon: Int? = null,
-	flat: Boolean = false,
-) {
-	val shape = CinemaDimens.PillShape
-	val color = if (primary) Color.White else CinemaColors.Text
-	val shadow = if (primary) CinemaPastel.LavenderDeep else Color.Black
-	Row(
-		modifier.quizClick(click)
-			.then(if (flat) Modifier else Modifier.shadow(if (primary) 9.dp else 2.dp, shape, ambientColor = shadow, spotColor = shadow))
-			.background(if (primary) brand else SolidColor(CinemaColors.Button), shape)
-			.border(1.dp, if (primary) Color.Transparent else CinemaColors.Border, shape)
-			.heightIn(min = if (flat) 44.dp else 34.dp).padding(horizontal = 8.dp, vertical = 5.dp),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-	) {
-		if (icon != null) Icon(painterResource(icon), null, Modifier.size(14.dp), tint = color)
-		Text(stringResource(label), color = color, fontSize = if (flat) 14.sp else 12.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-	}
-}
-
-@Composable
-private fun Modifier.quizClick(click: () -> Unit, tile: Boolean = false): Modifier {
-	val source = remember { MutableInteractionSource() }
-	val focused by source.collectIsFocusedAsState()
-	val hovered by source.collectIsHoveredAsState()
-	val pressed by source.collectIsPressedAsState()
-	val scale = animateFloatAsState(
-		when {
-			pressed -> .98f
-			focused || hovered -> 1.05f
-			else -> 1f
-		},
-		tween(if (rememberReducedMotion()) 0 else 150, easing = easing),
-	)
-	val shape = if (tile) cardShape else CinemaDimens.PillShape
-	return graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-		.then(if (focused) Modifier.border(2.dp, CinemaColors.Focus, shape) else Modifier)
-		.then(if (tile) Modifier.background(if (focused || hovered) CinemaColors.NavActive else CinemaColors.Surface, shape) else Modifier)
-		.hoverable(source)
-		.clickable(interactionSource = source, indication = null, role = Role.Button, onClick = click)
 }

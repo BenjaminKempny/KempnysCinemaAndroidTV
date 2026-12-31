@@ -55,7 +55,13 @@ internal fun bentoLayout(columns: Int, decadeCounts: List<Int>, otherCount: Int)
 		val width = columns - cluster
 		if (width > 0) {
 			val remaining = end - other
-			if (cluster == 0 && remaining <= width) {
+			if (cluster == 0 && bands.isEmpty() && remaining in 3..width) {
+				// A short category page gets a full-height lead tile and two rows beside it.
+				val lead = if (remaining <= 4) width / 2 else 2
+				cells += BentoCell(other++, 0, 0, lead, 2)
+				rows(other, remaining - 1, lead, width - lead)
+				other = end
+			} else if (cluster == 0 && remaining <= width) {
 				rows(other, remaining, 0, width, singleRow = true)
 				other = end
 			} else if (width == 3 && remaining >= 3) {

@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.preference.PreferenceManager
 import org.jellyfin.androidtv.preference.UserPreferences.Companion.screensaverInAppEnabled
 import org.jellyfin.androidtv.preference.constant.AVCLevel
-import org.jellyfin.androidtv.preference.constant.AppTheme
 import org.jellyfin.androidtv.preference.constant.AudioBehavior
 import org.jellyfin.androidtv.preference.constant.BackdropBehavior
 import org.jellyfin.androidtv.preference.constant.BitstreamAudioMode
@@ -40,15 +39,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 ) {
 	companion object {
 		/* Display */
-		/**
-		 * Select the app theme
-		 */
-		var appTheme = enumPreference("app_theme", AppTheme.DARK)
-
-		/**
-		 * Use the light appearance for the cinema interface (home, detail, search and profile).
-		 */
-		var cinemaLightThemeEnabled = booleanPreference("cinema_light_theme", false)
+		val cinemaLightThemeEnabled = booleanPreference("cinema_light_theme", false)
 
 		/**
 		 * Reduce animations and processing in the cinema interface.

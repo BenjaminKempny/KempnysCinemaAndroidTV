@@ -6,9 +6,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -22,17 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-
-/**
- * A3 — the web scales the focused card by `1.05`. On TV that reads as the whole row
- * wobbling while moving through it, so the zoom is disabled: the focus ring alone marks
- * the selection. Kept as a no-op modifier so the call sites stay untouched.
- */
-@Suppress("UnusedParameter")
-fun Modifier.cinemaFocusZoom(
-	focused: Boolean,
-	scale: Float = CinemaMotion.FocusZoomScale,
-): Modifier = this
 
 /**
  * A2 — soft focus glow used in the TV layout instead of the hover translation
@@ -102,13 +88,6 @@ fun Modifier.cinemaFocusRing(
 	}
 }
 
-/** Convenience: the complete cinema focus treatment (a single accent ring). */
-fun Modifier.cinemaFocusable(
-	focused: Boolean,
-	cornerRadius: Dp = CinemaDimens.CardRadius,
-): Modifier = this
-	.cinemaFocusRing(focused, cornerRadius)
-
 /** Placeholder surface used while data is loading. */
 fun Modifier.cinemaSkeleton(): Modifier = composed {
 	val reducedMotion = rememberReducedMotion()
@@ -138,7 +117,3 @@ fun Modifier.cinemaSkeleton(): Modifier = composed {
 		drawRect(brush)
 	}
 }
-
-/** Reads focus state from an [InteractionSource] for the cinema focus modifiers. */
-@Composable
-fun InteractionSource.isCinemaFocused(): Boolean = collectIsFocusedAsState().value

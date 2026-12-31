@@ -45,7 +45,6 @@ import org.jellyfin.androidtv.ui.startup.fragment.SelectServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
 import org.jellyfin.androidtv.ui.startup.fragment.StartupToolbarFragment
-import org.jellyfin.androidtv.util.applyTheme
 import org.jellyfin.androidtv.util.createBundle
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -89,8 +88,6 @@ class StartupActivity : FragmentActivity() {
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		applyTheme()
-
 		super.onCreate(savedInstanceState)
 
 		binding = ActivityStartupBinding.inflate(layoutInflater)
@@ -102,12 +99,6 @@ class StartupActivity : FragmentActivity() {
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
-	}
-
-	override fun onResume() {
-		super.onResume()
-
-		applyTheme()
 	}
 
 	private fun onPermissionsGranted() = sessionRepository.state

@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.SemanticsMatcher
@@ -42,10 +43,17 @@ import org.jellyfin.androidtv.ui.base.ColorScheme
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.navigation.focus.FocusPersistManager
 import org.jellyfin.androidtv.ui.navigation.focus.LocalFocusPersistManager
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlaybackSnapshot
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerHost
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerOption
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerOverlay
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerOverlayState
+import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerPanel
 import org.jellyfin.androidtv.ui.settings.screen.customization.CinemaThemePicker
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -217,6 +225,45 @@ class CinemaGridTest {
 	}
 
 	@Test
+	fun playerTimelineControlsPlaybackAndHidesAboveSettings() {
+		val state = CinemaPlayerOverlayState().apply { showControls() }
+		var toggles = 0
+		var seek = 0L
+		val host = object : CinemaPlayerHost {
+			override fun snapshot() = CinemaPlaybackSnapshot(positionMs = 30_000, durationMs = 120_000)
+			override fun canSeek() = true
+			override fun rewindSeconds() = 5
+			override fun forwardSeconds() = 10
+			override fun playPause() { toggles++ }
+			override fun seekTo(positionMs: Long) { seek = positionMs }
+			override fun hasAudioChoice() = false
+			override fun hasSubtitles() = false
+			override fun panelContent(panel: CinemaPlayerPanel) = null
+			override fun selectOption(panel: CinemaPlayerPanel, option: CinemaPlayerOption) = null
+			override fun isSkipPromptVisible() = false
+			override fun confirmSkip() = Unit
+			override fun dismissSkip() = Unit
+		}
+		compose.setContent { JellyfinTheme { CinemaPlayerOverlay(state, host) } }
+		val context = InstrumentationRegistry.getInstrumentation().targetContext
+		val options = hasContentDescription(context.getString(R.string.cinema_player_options))
+		val timeline = compose.onNode(hasClickAction() and !options)
+		timeline.assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
+		compose.runOnIdle { assertEquals(1, toggles) }
+		timeline.performKeyInput { pressKey(Key.DirectionDown) }
+		compose.onNode(options).assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
+		timeline.assertIsFocused().performKeyInput {
+			pressKey(Key.DirectionRight)
+			pressKey(Key.DirectionLeft)
+			pressKey(Key.DirectionUp)
+		}
+		compose.runOnIdle {
+			assertEquals(35_000L, seek)
+			assertTrue(!state.visible)
+		}
+	}
+
+	@Test
 	fun quizResultsFocusFirstPlayAndKeepActionsAligned() {
 		val context = InstrumentationRegistry.getInstrumentation().targetContext
 		val answers = mutableStateOf(RecommendationState(step = RecommendationStep.Company, genresLoading = false))
@@ -251,7 +298,7 @@ class CinemaGridTest {
 		val restart = compose.onNodeWithText(context.getString(R.string.reco_restart)).assertIsDisplayed().fetchSemanticsNode()
 		assertTrue(shuffle.boundsInRoot.right <= title.boundsInRoot.left && restart.boundsInRoot.left >= title.boundsInRoot.right)
 		compose.onNodeWithText(context.getString(R.string.cinema_tab_quiz)).assertIsDisplayed()
-		val plays = compose.onAllNodes(hasText(context.getString(R.string.lbl_play)) and hasClickAction())
+		val plays = compose.onAllNodes(hasContentDescription(context.getString(R.string.lbl_play)) and hasClickAction())
 		compose.onNodeWithText("A very long introduction.", substring = true).assertDoesNotExist()
 		repeat(3) { plays[it].assertIsDisplayed() }
 		plays[0].assertIsFocused().performKeyInput { pressKey(Key.DirectionCenter) }
@@ -260,12 +307,12 @@ class CinemaGridTest {
 		assertEquals(3, buttons.size)
 		// The focused button scales around its center.
 		buttons.forEach { assertEquals(buttons.first().boundsInRoot.center.y, it.boundsInRoot.center.y, 1f) }
-		val details = compose.onAllNodes(hasText(context.getString(R.string.cinema_details)) and hasClickAction())
+		val details = compose.onAllNodes(hasContentDescription(context.getString(R.string.cinema_details)) and hasClickAction())
 		buttons.forEachIndexed { index, play ->
 			val info = details[index].assertIsDisplayed().fetchSemanticsNode().boundsInRoot
 			assertEquals(play.boundsInRoot.center.y, info.center.y, 1f)
 			assertTrue(play.boundsInRoot.right < info.left)
-			assertTrue(info.height < restart.boundsInRoot.height)
+			assertEquals(info.height, info.width, 1f)
 		}
 		plays[0].performKeyInput { pressKey(Key.DirectionRight) }
 		details[0].assertIsDisplayed().assertIsFocused()
@@ -307,10 +354,45 @@ class CinemaGridTest {
 	}
 
 	@Test
-	fun topAndRandomPicksWithoutHistorySpanThePosterGrid() {
+	fun sixCollectionsFillTheAvailableBentoArea() {
 		val context = InstrumentationRegistry.getInstrumentation().targetContext
-		val films = (1L..6L).map {
-			GenreTitle(BaseItemDto(id = UUID(0, it), type = BaseItemKind.MOVIE, name = "Film $it"))
+		val film = GenreTitle(BaseItemDto(id = UUID(0, 1), type = BaseItemKind.MOVIE, name = "Film"))
+		val boxes = (1L..6L).map { GenreCollection(UUID(1, it), "Box $it", setOf(film.id)) }
+		val index = GenreIndex(listOf(film), CinemaMediaType.Movies, boxes, GenreOptions())
+		compose.setContent {
+			JellyfinTheme {
+				GenreBrowser(
+					CinemaHomeState(view = CinemaView.Genres, loading = false, genres = index),
+					CinemaHomeActions({}, {}, {}, {}, {}, {}, onRetryGenres = {}),
+					{ null }, remember { FocusRequester() },
+				)
+			}
+		}
+		compose.onNodeWithText(context.resources.getQuantityString(R.plurals.genre_subcategories, 6, 6))
+			.performSemanticsAction(SemanticsActions.RequestFocus).performKeyInput { pressKey(Key.DirectionCenter) }
+		compose.waitForIdle()
+		val grid = compose.onNode(hasScrollAction()).fetchSemanticsNode().boundsInRoot
+		val tiles = boxes.map { compose.onNodeWithText(it.name).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+		val bottom = with(compose.density) { genrePadding.calculateBottomPadding().toPx() }
+		assertEquals(grid.bottom - bottom, tiles.maxOf { it.bottom }, 2f)
+		assertTrue(tiles.first().height > tiles.last().height * 2)
+		assertTrue(tiles.last().top > tiles.first().top)
+	}
+
+	@Test
+	fun topAndRandomPicksWithoutHistorySpanThePosterGrid() = checkHighlightWidths(false)
+
+	@Test
+	fun topAndLastWatchedSpanThePosterGrid() = checkHighlightWidths(true)
+
+	private fun checkHighlightWidths(withHistory: Boolean) {
+		val context = InstrumentationRegistry.getInstrumentation().targetContext
+		val films = (1L..if (withHistory) 2L else 6L).map {
+			val id = UUID(0, it)
+			val data = if (withHistory && it == 1L) UserItemDataDto(
+				playbackPositionTicks = 0L, playCount = 1, isFavorite = false, played = true, key = "1", itemId = id,
+			) else null
+			GenreTitle(BaseItemDto(id = id, type = BaseItemKind.MOVIE, name = "Film $it", userData = data))
 		}
 		val category = GenreCategory(GenreKey(GenreKind.Genre), "Drama", films, null)
 		val index = GenreIndex(films, CinemaMediaType.Movies, emptyList(), GenreOptions())
@@ -325,13 +407,14 @@ class CinemaGridTest {
 			}
 		}
 		val top = compose.onNodeWithText(context.getString(R.string.genre_pick)).fetchSemanticsNode().boundsInRoot
-		val random = compose.onNodeWithText(context.getString(R.string.genre_random)).fetchSemanticsNode().boundsInRoot
+		val label = if (withHistory) R.string.genre_recent else R.string.genre_random
+		val second = compose.onNodeWithText(context.getString(label)).fetchSemanticsNode().boundsInRoot
 		val posters = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.boundsInRoot }
 			.filter { it.top >= top.bottom }
 		assertEquals(films.size, posters.size)
 		assertEquals(posters.minOf { it.left }, top.left, 1f)
-		assertEquals(posters.maxOf { it.right }, random.right, 1f)
-		assertEquals(top.width, random.width, 1f)
+		assertEquals(posters.maxOf { it.right }, second.right, 1f)
+		assertEquals(top.width, second.width, 1f)
 	}
 
 	@Test
@@ -375,7 +458,7 @@ class CinemaGridTest {
 		compose.waitUntil(5_000) { compose.onAllNodes(hasText("Saga")).fetchSemanticsNodes().isNotEmpty() }
 		waitForFocus(context.getString(R.string.genre_pick))
 		val top = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
-		assertEquals(top.width, top.height, 1f)
+		assertTrue(top.width > top.height)
 		compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
 		waitForFocus("Saga")
 		compose.onNodeWithText("Saga").performKeyInput { pressKey(Key.DirectionCenter) }

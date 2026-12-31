@@ -144,13 +144,11 @@ fun CinemaDetailScreen(
 						icon = painterResource(R.drawable.ic_arrow_back),
 						contentDescription = stringResource(R.string.cinema_back),
 						onClick = actions.onBack,
-						size = NAV_BUTTON_SIZE,
 					)
 					CinemaIconButton(
 						icon = painterResource(R.drawable.ic_house),
 						contentDescription = stringResource(R.string.lbl_home),
 						onClick = actions.onHome,
-						size = NAV_BUTTON_SIZE,
 					)
 				}
 			}
@@ -484,7 +482,7 @@ private fun CinemaDetailHero(
 		modifier = Modifier
 			.fillMaxWidth()
 			.height(DETAIL_HERO_HEIGHT)
-			.cinemaFocusSection(topInset = 28.dp + NAV_BUTTON_SIZE + 24.dp)
+			.cinemaFocusSection(topInset = 28.dp + CinemaDimens.ButtonHeight + 24.dp)
 			.clip(CinemaDimens.HeroShape)
 			.background(CinemaColors.HeroBackground)
 			.border(1.dp, CinemaColors.Border, CinemaDimens.HeroShape),
@@ -652,7 +650,7 @@ private fun CinemaDetailMeta(item: BaseItemDto) {
 			null
 		},
 		trailing = trailing,
-		onMedia = true,
+		textColor = CinemaColors.OnMediaSoft,
 	)
 }
 
@@ -728,13 +726,10 @@ private fun CinemaDetailOverview(
 	Box(
 		modifier = Modifier
 			.fillMaxWidth()
+			.cinemaFocusRing(focused, CinemaDimens.PanelRadius)
 			.clip(CinemaDimens.PanelShape)
 			.background(CinemaColors.Surface.copy(alpha = 0.55f))
-			.border(
-				width = if (focused) 2.dp else 1.dp,
-				color = if (focused) CinemaColors.Focus else CinemaColors.Border,
-				shape = CinemaDimens.PanelShape,
-			)
+			.border(1.dp, CinemaColors.Border, CinemaDimens.PanelShape)
 			.then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
 			.onFocusChanged { focused = it.isFocused }
 			.clickable(
@@ -930,7 +925,6 @@ private val DETAIL_TITLE_LINE_HEIGHT = 50.sp
 private val OVERVIEW_LINE_HEIGHT = 27.sp
 private const val OVERVIEW_MAX_LINES = 5
 private val OVERVIEW_SCROLL_STEP = 120.dp
-private val NAV_BUTTON_SIZE = 44.dp
 private val COLLECTION_POSTER_WIDTH = 96.dp
 private val RIBBON_LABEL_WIDTH = 110.dp
 private val SECTION_PADDING = 24.dp

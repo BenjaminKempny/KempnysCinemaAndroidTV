@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,11 +40,13 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -93,7 +97,6 @@ internal fun GenreBrowser(
 	actions: CinemaHomeActions,
 	posterUrl: (BaseItemDto) -> String?,
 	rail: FocusRequester,
-	width: Dp,
 ) = key(state.mediaType) {
 	val index = state.genres
 	val sections = index?.sections.orEmpty()
@@ -147,16 +150,17 @@ internal fun GenreBrowser(
 		}
 		zoom = null
 	}
-	val available = width - CinemaDimens.PageGutter * 2
-	Box(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { origin = it.positionInRoot() }
+	BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().onGloballyPositioned { origin = it.positionInRoot() }
 		.onPreviewKeyEvent { animation != null && it.key != Key.Back }) {
+		val available = maxWidth - CinemaDimens.PageGutter * 2
+		val viewportHeight = constraints.maxHeight
 		Box(Modifier.matchParentSize().graphicsLayer {
 			alpha = if (animation == null) 1f else maxOf(1f - animation.movement.value, animation.fade.value)
 		}) {
 			if (current != null) {
 				GenreDetail(current, current.label(state.mediaType), state, actions, posterUrl, rail, (available / 96.dp).toInt().coerceIn(4, 12))
 			} else key(active) {
-				GenreGrid(state, active, roots, categories, list, rail, available, origin, if (source == null) restore else null,
+				GenreGrid(state, active, roots, categories, list, rail, available, viewportHeight, origin, if (source == null) restore else null,
 					onRestored = { restore = null }, retry = actions.onRetryGenres,
 				) { position, bounds, image ->
 					transition(bounds, image, true) {
@@ -210,6 +214,7 @@ private fun GenreGrid(
 	list: LazyListState,
 	rail: FocusRequester,
 	available: Dp,
+	viewportHeight: Int,
 	origin: Offset,
 	restore: String?,
 	onRestored: () -> Unit,
@@ -220,24 +225,33 @@ private fun GenreGrid(
 	val columns = if (active == null) 4 else (available / 125.dp).toInt().coerceIn(4, 9)
 	val bands = remember(index, columns, active) {
 		when (active) {
-			null -> if (roots.size == 4) listOf(listOf(
-				BentoCell(0, 0, 0, 2, 2), BentoCell(1, 2, 0, 2, 1),
-				BentoCell(2, 2, 1, 1, 1), BentoCell(3, 3, 1, 1, 1),
-			)) else bentoLayout(columns, emptyList(), roots.size)
+			null -> bentoLayout(columns, emptyList(), roots.size)
 			GenreSection.Decades -> bentoLayout(columns, categories.map { it.titles.size }, 0)
 			else -> bentoLayout(columns, emptyList(), categories.size)
 		}
 	}
 	val requester = remember { FocusRequester() }
 	val api = koinInject<ApiClient>()
+	var titleHeight by remember { mutableIntStateOf(0) }
+	val rows = remember(bands) { bands.sumOf { band -> band.maxOf { it.y + it.height } } }
+	val minimumRowHeight = with(LocalDensity.current) {
+		val availableHeight = viewportHeight - genrePadding.calculateTopPadding().roundToPx() -
+			genrePadding.calculateBottomPadding().roundToPx() - titleHeight
+		if (rows == 0 || titleHeight == 0) 0 else availableHeight / rows - tileGap.roundToPx()
+	}
 	CinemaLazyColumn(
 		state = list, modifier = Modifier.fillMaxSize(), centerFocus = false,
 		contentPadding = genrePadding, verticalArrangement = Arrangement.spacedBy(tileGap),
 	) {
-		item { CinemaPageTitle(text = stringResource(active?.labelId ?: R.string.cinema_tab_genres)) }
+		item {
+			CinemaPageTitle(
+				text = stringResource(active?.labelId ?: R.string.cinema_tab_genres),
+				modifier = Modifier.onSizeChanged { titleHeight = it.height },
+			)
+		}
 		items(bands.size) { band ->
 			val cells = bands[band]
-			BentoBand(cells, columns) {
+			BentoBand(cells, columns, minimumRowHeight) {
 				for (cell in cells) {
 					val root = if (active == null) roots[cell.index] else null
 					val category = categories.getOrNull(cell.index)
@@ -273,14 +287,14 @@ private fun GenreGrid(
 }
 
 @Composable
-private fun BentoBand(cells: List<BentoCell>, columns: Int, content: @Composable () -> Unit) {
+private fun BentoBand(cells: List<BentoCell>, columns: Int, minimumRowHeight: Int, content: @Composable () -> Unit) {
 	Layout(content, Modifier.fillMaxWidth()) { children, constraints ->
 		val gap = tileGap.roundToPx()
 		val pitch = constraints.maxWidth + gap
 		fun x(column: Int) = pitch * column / columns
 		fun width(cell: BentoCell) = x(cell.x + cell.width) - x(cell.x) - gap
 		// Grow both rows together for long translated labels instead of clipping them.
-		val height = maxOf(86.dp.roundToPx(), x(1) * 9 / 16, cells.indices.maxOf { i ->
+		val height = maxOf(minimumRowHeight, 86.dp.roundToPx(), x(1) * 9 / 16, cells.indices.maxOf { i ->
 			val cell = cells[i]
 			(children[i].minIntrinsicHeight(width(cell)) + cell.height - 1) / cell.height
 		})

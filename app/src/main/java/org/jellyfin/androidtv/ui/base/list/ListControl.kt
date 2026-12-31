@@ -16,7 +16,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.base.LocalShapes
+import org.jellyfin.androidtv.ui.cinema.CinemaDimens
+import org.jellyfin.androidtv.ui.cinema.cinemaFocusRing
 
 object ListControlDefaults {
 	@ReadOnlyComposable
@@ -58,8 +59,9 @@ fun ListControl(
 	Box(
 		modifier = modifier
 			.fillMaxWidth()
-			.background(backgroundColor, LocalShapes.current.large)
-			.clip(LocalShapes.current.large)
+			.cinemaFocusRing(enabled && focused)
+			.background(backgroundColor, CinemaDimens.CardShape)
+			.clip(CinemaDimens.CardShape)
 			.alpha(if (enabled) 1f else 0.4f),
 	) {
 		ListItemContent(

@@ -6,7 +6,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -44,7 +43,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -59,7 +57,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -75,7 +72,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
@@ -104,7 +100,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.LocalTextStyle
+import org.jellyfin.androidtv.ui.base.button.Button
+import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
+import org.jellyfin.androidtv.ui.cinema.CinemaColors
+import org.jellyfin.androidtv.ui.cinema.CinemaDimens
+import org.jellyfin.androidtv.ui.cinema.CinemaIconButton
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.cinema.KempnyKinoBrand
 import org.jellyfin.androidtv.ui.cinema.rememberReducedMotion
@@ -117,8 +121,8 @@ import kotlin.math.min
  * Cinema player overlay for regular videos.
  *
  * The video keeps the full screen. With the controls open the big title logo sits in the top
- * start corner on a soft gradient (or inside a real letterbox bar), play / pause in the center
- * and the scrubbable timeline with the action row at the bottom. Audio, subtitles and "more"
+ * start corner on a soft gradient (or inside a real letterbox bar). The timeline at the bottom
+ * handles play / pause and seeking. Audio, subtitles and "more"
  * open as glass panels above the action row. Logo and controls hide
  * together after [AUTO_HIDE_MS] while the video plays and stay while it is paused.
  */
@@ -130,7 +134,6 @@ fun CinemaPlayerOverlay(
 ) {
 	val reducedMotion = rememberReducedMotion()
 	val rootFocus = remember { FocusRequester() }
-	val playFocus = remember { FocusRequester() }
 	val timelineFocus = remember { FocusRequester() }
 	val moreFocus = remember { FocusRequester() }
 	val consumedKeys = remember { mutableSetOf<Int>() }
@@ -197,14 +200,14 @@ fun CinemaPlayerOverlay(
 
 	// Place the focus: on a control while the controls are open, on the root otherwise so
 	// the D-Pad keeps working on the bare video.
-	LaunchedEffect(state.controlsVisible, state.openCount) {
+	val hasTimeline = snapshot.durationMs > 0 && host.canSeek()
+	LaunchedEffect(state.controlsVisible, state.openCount, hasTimeline) {
 		withFrameNanos { }
 		if (state.panel != null) return@LaunchedEffect
 		if (state.controlsVisible) {
-			val target = if (state.focusTarget == CinemaPlayerFocusTarget.Timeline && host.canSeek()) timelineFocus else playFocus
-			runCatching { target.requestFocus() }
+			timelineFocus.requestFocus()
 		} else {
-			runCatching { rootFocus.requestFocus() }
+			rootFocus.requestFocus()
 		}
 	}
 
@@ -219,7 +222,7 @@ fun CinemaPlayerOverlay(
 		panelWasOpen = false
 		if (!state.controlsVisible) return@LaunchedEffect
 		withFrameNanos { }
-		if (runCatching { moreFocus.requestFocus() }.isFailure) runCatching { playFocus.requestFocus() }
+		if (!moreFocus.requestFocus()) timelineFocus.requestFocus()
 	}
 
 	BoxWithConstraints(
@@ -300,10 +303,8 @@ fun CinemaPlayerOverlay(
 		if (info != null) {
 			PlayerHeader(
 				info = info,
-				interactive = interactive,
 				controlsAlpha = controlsAlpha,
 				chromeAlpha = chromeAlpha,
-				onBack = host::close,
 			)
 
 			PlayerLogoBlock(
@@ -316,39 +317,31 @@ fun CinemaPlayerOverlay(
 			)
 		}
 
-		// Center: play / pause only. Seeking happens directly on the timeline.
-		PlayerCircleButton(
-			icon = painterResource(if (snapshot.playing) R.drawable.ic_pause else R.drawable.ic_play),
-			contentDescription = stringResource(if (snapshot.playing) R.string.lbl_pause else R.string.lbl_play),
-			size = PLAY_SIZE,
-			iconSize = 24.dp,
-			active = interactive,
-			onClick = { state.poke(); host.playPause() },
-			modifier = Modifier
-				.align(Alignment.Center)
-				.graphicsLayer { alpha = controlsAlpha }
-				.focusRequester(playFocus),
-		)
-
 		PlayerBottomBar(
 			snapshot = snapshot,
 			positionMs = displayPosition,
 			scrubbing = state.scrubPositionMs != null,
 			host = host,
 			active = interactive,
-			timelineFocus = timelineFocus,
-			moreFocus = moreFocus,
+			hasTimeline = hasTimeline,
+			timelineModifier = Modifier.focusRequester(timelineFocus)
+				.focusProperties { down = moreFocus }
+				.onPreviewKeyEvent { event ->
+					if (event.type != KeyEventType.KeyDown || event.nativeKeyEvent.keyCode != AndroidKeyEvent.KEYCODE_DPAD_UP) {
+						return@onPreviewKeyEvent false
+					}
+					consumedKeys += AndroidKeyEvent.KEYCODE_DPAD_UP
+					state.commitScrub()?.let(host::seekTo)
+					state.hide()
+					true
+				},
+			optionsModifier = Modifier.focusRequester(moreFocus).focusProperties { up = timelineFocus },
 			onInteraction = state::poke,
 			onScrub = scrub,
 			onTimelineSelect = {
 				state.poke()
-				val target = state.commitScrub()
-				if (target != null) {
-					host.seekTo(target)
-					snapshot = host.snapshot()
-				} else {
-					host.playPause()
-				}
+				state.commitScrub()?.let(host::seekTo)
+				host.playPause()
 			},
 			onOpenOptions = { state.openPanel(CinemaPlayerPanel.Options) },
 			modifier = Modifier
@@ -367,56 +360,40 @@ fun CinemaPlayerOverlay(
 
 // region header
 
-/** Back button, small spaced title with the meta line below, badges in the top end corner. */
+/** Title and metadata at the start edge, badges at the end. */
 @Composable
 private fun BoxScope.PlayerHeader(
 	info: CinemaPlayerInfo,
-	interactive: Boolean,
 	controlsAlpha: Float,
 	chromeAlpha: Float,
-	onBack: () -> Unit,
 ) {
-	Row(
+	Column(
 		modifier = Modifier
 			.align(Alignment.TopStart)
-			.padding(start = EDGE - 8.dp, top = HEADER_TOP, end = 360.dp)
+			.padding(start = EDGE, top = HEADER_TOP, end = 360.dp)
 			.graphicsLayer { alpha = controlsAlpha },
-		verticalAlignment = Alignment.CenterVertically,
+		verticalArrangement = Arrangement.spacedBy(3.dp),
 	) {
-		PlayerCircleButton(
-			icon = painterResource(R.drawable.ic_arrow_back),
-			contentDescription = stringResource(R.string.cinema_back),
-			size = BACK_SIZE,
-			iconSize = 26.dp,
-			active = interactive,
-			onClick = onBack,
-			idleBackground = Color.Transparent,
-			idleBorder = Color.Transparent,
+		Text(
+			text = info.title.uppercase(),
+			color = Color.White,
+			fontSize = 20.sp,
+			fontWeight = FontWeight.SemiBold,
+			letterSpacing = 0.16.em,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			style = TEXT_SHADOW,
 		)
-		Spacer(Modifier.width(18.dp))
-
-		Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+		info.metaPrimary?.let {
 			Text(
-				text = info.title.uppercase(),
-				color = Color.White,
-				fontSize = 20.sp,
-				fontWeight = FontWeight.SemiBold,
-				letterSpacing = 0.16.em,
+				text = it,
+				color = Color.White.copy(alpha = 0.72f),
+				fontSize = 15.sp,
+				letterSpacing = 0.06.em,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 				style = TEXT_SHADOW,
 			)
-			info.metaPrimary?.let {
-				Text(
-					text = it,
-					color = Color.White.copy(alpha = 0.72f),
-					fontSize = 15.sp,
-					letterSpacing = 0.06.em,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					style = TEXT_SHADOW,
-				)
-			}
 		}
 	}
 
@@ -589,8 +566,9 @@ private fun PlayerBottomBar(
 	scrubbing: Boolean,
 	host: CinemaPlayerHost,
 	active: Boolean,
-	timelineFocus: FocusRequester,
-	moreFocus: FocusRequester,
+	hasTimeline: Boolean,
+	timelineModifier: Modifier,
+	optionsModifier: Modifier,
 	onInteraction: () -> Unit,
 	onScrub: (direction: Int, repeat: Int) -> Unit,
 	onTimelineSelect: () -> Unit,
@@ -607,7 +585,7 @@ private fun PlayerBottomBar(
 			.fillMaxWidth()
 			.padding(start = EDGE, end = EDGE, bottom = BOTTOM_PADDING),
 	) {
-		if (host.canSeek() && duration > 0) {
+		if (hasTimeline) {
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				PlayerTimeText(formatPlayerTime(position, showHours))
 				Spacer(Modifier.width(22.dp))
@@ -619,17 +597,24 @@ private fun PlayerBottomBar(
 					scrubLabel = formatPlayerTime(position, showHours),
 					preview = preview,
 					active = active,
-					focusRequester = timelineFocus,
 					onScrub = { direction, repeat -> onInteraction(); onScrub(direction, repeat) },
 					onSelect = onTimelineSelect,
-					modifier = Modifier.weight(1f),
+					modifier = timelineModifier.weight(1f),
 				)
 				Spacer(Modifier.width(22.dp))
 				// Remaining time instead of the total duration.
 				PlayerTimeText("-" + formatPlayerTime((duration - position).coerceAtLeast(0), showHours))
 			}
-			Spacer(Modifier.height(ROW_GAP))
+		} else {
+			CinemaIconButton(
+				icon = painterResource(if (snapshot.playing) R.drawable.ic_pause else R.drawable.ic_play),
+				contentDescription = stringResource(if (snapshot.playing) R.string.lbl_pause else R.string.lbl_play),
+				enabled = active,
+				onClick = onTimelineSelect,
+				modifier = timelineModifier.align(Alignment.CenterHorizontally),
+			)
 		}
+		Spacer(Modifier.height(ROW_GAP))
 
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			KempnyKinoBrand(
@@ -649,14 +634,12 @@ private fun PlayerBottomBar(
 				Spacer(Modifier.width(22.dp))
 			}
 
-			PlayerCircleButton(
+			CinemaIconButton(
 				icon = painterResource(R.drawable.ic_more),
 				contentDescription = stringResource(R.string.cinema_player_options),
-				size = MORE_SIZE,
-				iconSize = 26.dp,
-				active = active,
+				enabled = active,
 				onClick = { onInteraction(); onOpenOptions() },
-				modifier = Modifier.focusRequester(moreFocus),
+				modifier = optionsModifier,
 			)
 		}
 	}
@@ -750,7 +733,6 @@ private fun PlayerTimeline(
 	scrubLabel: String,
 	preview: TrickplayPreview?,
 	active: Boolean,
-	focusRequester: FocusRequester,
 	onScrub: (direction: Int, repeat: Int) -> Unit,
 	onSelect: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -772,20 +754,16 @@ private fun PlayerTimeline(
 	BoxWithConstraints(
 		modifier = modifier
 			.height(TIMELINE_HEIGHT)
-			.focusRequester(focusRequester)
 			.focusProperties { canFocus = active }
 			.onKeyEvent { event ->
 				if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
 				when (event.nativeKeyEvent.keyCode) {
 					AndroidKeyEvent.KEYCODE_DPAD_LEFT -> { onScrub(-1, event.nativeKeyEvent.repeatCount); true }
 					AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> { onScrub(1, event.nativeKeyEvent.repeatCount); true }
-					AndroidKeyEvent.KEYCODE_DPAD_CENTER,
-					AndroidKeyEvent.KEYCODE_ENTER,
-					AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> { onSelect(); true }
 					else -> false
 				}
 			}
-			.focusable(interactionSource = interactionSource),
+			.clickable(interactionSource = interactionSource, indication = null, enabled = active, onClick = onSelect),
 		contentAlignment = Alignment.CenterStart,
 	) {
 		val clamped = progress.coerceIn(0f, 1f)
@@ -957,7 +935,7 @@ private fun BoxScope.PlayerPanelHost(
 			// Arrow pointing down at the centre of the "⋯" button.
 			Canvas(
 				Modifier
-					.padding(end = MORE_SIZE / 2 - PANEL_ARROW_WIDTH / 2)
+					.padding(end = CinemaDimens.ButtonHeight / 2 - PANEL_ARROW_WIDTH / 2)
 					.size(PANEL_ARROW_WIDTH, PANEL_ARROW_HEIGHT),
 			) {
 				val path = Path().apply {
@@ -1072,43 +1050,22 @@ private fun PlayerPanelRow(
 	focusRequester: FocusRequester,
 	onClick: () -> Unit,
 ) {
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-	val background by animateColorAsState(
-		when {
-			focused -> Color.White
-			option.selected -> Color.White.copy(alpha = 0.08f)
-			else -> Color.Transparent
-		},
-		tween(120),
-		label = "cinemaPanelRowBackground",
-	)
-	val tint = if (focused) FOCUSED_CONTENT else Color.White
-	val softTint = if (focused) FOCUSED_CONTENT.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.6f)
-
-	Row(
-		modifier = Modifier
-			.fillMaxWidth()
-			.heightIn(min = 56.dp)
-			.padding(vertical = 3.dp)
-			.focusRequester(focusRequester)
-			.clip(ROW_SHAPE)
-			.background(background)
-			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-			.padding(horizontal = 14.dp, vertical = 10.dp),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(16.dp),
+	Button(
+		onClick = onClick,
+		modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).focusRequester(focusRequester)
+			.semantics { selected = option.selected },
+		shape = CinemaDimens.CardShape,
+		colors = ButtonDefaults.colors(containerColor = if (option.selected) CinemaColors.ButtonFocused else CinemaColors.Button),
 	) {
+		val tint = LocalTextStyle.current.color
+		val softTint = tint.copy(alpha = 0.75f)
 		option.icon?.let {
-			Icon(painter = painterResource(it), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
+			Icon(painter = painterResource(it), contentDescription = null, modifier = Modifier.size(CinemaDimens.ButtonIcon))
 		}
 
 		Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
 			Text(
 				text = option.label,
-				color = tint,
-				fontSize = 17.sp,
-				fontWeight = if (option.selected || focused || option.opens != null) FontWeight.SemiBold else FontWeight.Medium,
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
@@ -1122,62 +1079,19 @@ private fun PlayerPanelRow(
 				painter = painterResource(R.drawable.ic_arrow_forward),
 				contentDescription = null,
 				tint = softTint,
-				modifier = Modifier.size(18.dp),
+				modifier = Modifier.size(CinemaDimens.ButtonIcon),
 			)
 		} else if (option.selected) {
 			Icon(
 				painter = painterResource(R.drawable.ic_check),
 				contentDescription = null,
-				tint = if (focused) FOCUSED_CONTENT else TIMELINE_PROGRESS,
-				modifier = Modifier.size(20.dp),
+				modifier = Modifier.size(CinemaDimens.ButtonIcon),
 			)
 		}
 	}
 }
 
 // endregion
-
-// region buttons
-
-/** Round glass button; white with dark content while focused. */
-@Composable
-private fun PlayerCircleButton(
-	icon: Painter,
-	contentDescription: String?,
-	size: Dp,
-	iconSize: Dp,
-	active: Boolean,
-	onClick: () -> Unit,
-	modifier: Modifier = Modifier,
-	idleBackground: Color = Color.Black.copy(alpha = 0.38f),
-	idleBorder: Color = Color.White.copy(alpha = 0.2f),
-) {
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-	val scale by animateFloatAsState(if (focused) 1.06f else 1f, tween(150), label = "cinemaPlayerButtonScale")
-
-	Box(
-		modifier = modifier
-			.size(size)
-			.graphicsLayer { scaleX = scale; scaleY = scale }
-			.clip(CircleShape)
-			.background(if (focused) Color.White else idleBackground)
-			.border(1.dp, if (focused) Color.Transparent else idleBorder, CircleShape)
-			.focusProperties { canFocus = active }
-			.clickable(interactionSource = interactionSource, indication = null, enabled = active, onClick = onClick),
-		contentAlignment = Alignment.Center,
-	) {
-		Icon(
-			painter = icon,
-			contentDescription = contentDescription,
-			tint = if (focused) FOCUSED_CONTENT else Color.White,
-			modifier = Modifier.size(iconSize),
-		)
-	}
-}
-
-// endregion
-
 
 // region keys
 
@@ -1192,6 +1106,7 @@ private fun handleRootKey(
 	val code = event.nativeKeyEvent.keyCode
 	if (event.type == KeyEventType.KeyUp) return consumedKeys.remove(code)
 	if (event.type != KeyEventType.KeyDown) return false
+	if (code == AndroidKeyEvent.KEYCODE_DPAD_UP && code in consumedKeys) return true
 
 	state.poke()
 
@@ -1235,11 +1150,9 @@ private fun handleRootKey(
 
 		AndroidKeyEvent.KEYCODE_DPAD_LEFT,
 		AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> {
+			state.showControls()
 			if (host.canSeek()) {
-				state.showControls(CinemaPlayerFocusTarget.Timeline)
 				scrub(if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, event.nativeKeyEvent.repeatCount)
-			} else {
-				state.showControls()
 			}
 			true
 		}
@@ -1360,19 +1273,15 @@ private val ENTER_EASING = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 // Layout (dp on a 960 x 540 dp TV canvas).
 private val EDGE = 40.dp
 private val HEADER_TOP = 28.dp
-private val BACK_SIZE = 52.dp
 private const val LOGO_TOP_FRACTION = 0.18f
 private val LOGO_MAX_WIDTH = 294.dp
 private val LOGO_MAX_HEIGHT = 84.dp
-private val PLAY_SIZE = 58.dp
-private val MORE_SIZE = 56.dp
 private val BOTTOM_PADDING = 24.dp
 private val ROW_GAP = 12.dp
 private val TIMELINE_HEIGHT = 32.dp
 
-private val PILL_SHAPE = RoundedCornerShape(percent = 50)
-private val FOCUSED_CONTENT = Color(0xFF142232)
-private val TIMELINE_PROGRESS = Color(0xFFE1EDFA)
+private val PILL_SHAPE = CinemaDimens.PillShape
+private val TIMELINE_PROGRESS get() = CinemaColors.Accent
 private val TEXT_SHADOW = TextStyle(shadow = Shadow(Color.Black.copy(alpha = 0.55f), Offset(0f, 2f), 8f))
 
 // Scrubbing
@@ -1393,11 +1302,10 @@ private const val PANEL_EXIT_MS = 160
 private const val PANEL_SWITCH_MS = 140
 private val PANEL_WIDTH = 400.dp
 /** Panel (incl. arrow) ends just above the timeline. */
-private val PANEL_BOTTOM = BOTTOM_PADDING + MORE_SIZE + ROW_GAP + TIMELINE_HEIGHT + 4.dp
+private val PANEL_BOTTOM = BOTTOM_PADDING + CinemaDimens.ButtonHeight + ROW_GAP + TIMELINE_HEIGHT + 4.dp
 private val PANEL_ARROW_WIDTH = 22.dp
 private val PANEL_ARROW_HEIGHT = 10.dp
 private val PANEL_SHAPE = RoundedCornerShape(22.dp)
-private val ROW_SHAPE = RoundedCornerShape(14.dp)
 private val GLASS_PANEL = Brush.verticalGradient(listOf(Color(0xE61E2530), Color(0xF00C1118)))
 private val PANEL_ARROW = Color(0xF00C1118)
 private val GLASS_BUBBLE = Color(0xD90E141C)

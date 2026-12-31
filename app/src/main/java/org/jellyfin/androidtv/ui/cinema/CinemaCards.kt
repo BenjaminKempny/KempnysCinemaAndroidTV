@@ -74,7 +74,6 @@ fun CinemaPosterCard(
 		modifier = modifier
 			.then(cinemaRestoreFocus(focusKey))
 			.width(width)
-			.cinemaFocusZoom(focused)
 			.onFocusChanged { focused = it.isFocused }
 			.cinemaClickable(interactionSource, click, longClick),
 		verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 6.dp),
@@ -167,7 +166,6 @@ fun CinemaWideCard(
 		modifier = modifier
 			.then(cinemaRestoreFocus(focusKey))
 			.width(width)
-			.cinemaFocusZoom(focused)
 			.onFocusChanged { focused = it.isFocused }
 			.cinemaClickable(interactionSource, click, longClick),
 		verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -327,7 +325,6 @@ fun CinemaPersonCard(
 		modifier = modifier
 			.then(cinemaRestoreFocus(focusKey))
 			.width(width)
-			.cinemaFocusZoom(focused)
 			.onFocusChanged { focused = it.isFocused }
 			.clickable(interactionSource = interactionSource, indication = null, onClick = click),
 		horizontalAlignment = Alignment.CenterHorizontally,
@@ -337,13 +334,10 @@ fun CinemaPersonCard(
 			modifier = Modifier
 				.fillMaxWidth()
 				.aspectRatio(1f)
+				.cinemaFocusRing(focused, width / 2)
 				.clip(CircleShape)
 				.background(CinemaColors.CardPlaceholder)
-				.border(
-					width = if (focused) 3.dp else 1.dp,
-					color = if (focused) CinemaColors.Focus else CinemaColors.Border,
-					shape = CircleShape,
-				),
+				.border(1.dp, CinemaColors.Border, CircleShape),
 			contentAlignment = Alignment.Center,
 		) {
 			if (imageUrl != null) {
@@ -517,12 +511,9 @@ fun CinemaMetaLine(
 	modifier: Modifier = Modifier,
 	leading: (@Composable () -> Unit)? = null,
 	trailing: List<String> = emptyList(),
-	/** Set when the line is rendered on top of artwork so it stays light in both themes. */
-	onMedia: Boolean = false,
+	textColor: Color = CinemaColors.TextSoft,
 ) {
 	if (parts.isEmpty() && rating == null && leading == null && trailing.isEmpty()) return
-
-	val textColor = if (onMedia) CinemaColors.OnMediaSoft else CinemaColors.TextSoft
 
 	Row(
 		modifier = modifier,
@@ -540,7 +531,7 @@ fun CinemaMetaLine(
 			) {
 				Text(
 					text = "★",
-					color = if (onMedia) CinemaDarkPalette.star else CinemaColors.Star,
+					color = CinemaColors.Star,
 					fontSize = CinemaDimens.MetaSize,
 					maxLines = 1,
 				)
@@ -553,10 +544,7 @@ fun CinemaMetaLine(
 }
 
 @Composable
-private fun MetaText(
-	text: String,
-	color: Color = CinemaColors.TextSoft,
-) = Text(
+private fun MetaText(text: String, color: Color) = Text(
 	text = text,
 	color = color,
 	fontSize = CinemaDimens.MetaSize,

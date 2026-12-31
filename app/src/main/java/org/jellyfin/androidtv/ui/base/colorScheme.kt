@@ -3,38 +3,39 @@ package org.jellyfin.androidtv.ui.base
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import org.jellyfin.androidtv.ui.cinema.CinemaPalette
 import org.jellyfin.design.Tokens
 
-fun colorScheme(): ColorScheme = ColorScheme(
-	background = Tokens.Color.colorGrey975,
-	onBackground = Tokens.Color.colorBluegrey25,
-	button = Color(0xB3747474),
-	onButton = Color(0xFFDDDDDD),
-	buttonFocused = Color(0xE6CCCCCC),
-	onButtonFocused = Color(0xFF444444),
-	buttonDisabled = Color(0x33747474),
-	onButtonDisabled = Color(0xFF686868),
-	buttonActive = Color(0x4DCCCCCC),
-	onButtonActive = Color(0xFFDDDDDD),
-	input = Color(0xB3747474),
-	onInput = Color(0xE6CCCCCC),
-	inputFocused = Color(0xE6CCCCCC),
-	onInputFocused = Color(0xFFDDDDDD),
-	rangeControlBackground = Tokens.Color.colorBluegrey700,
-	rangeControlFill = Tokens.Color.colorCyan500,
-	rangeControlKnob = Tokens.Color.colorBluegrey100,
-	seekbarBuffer = Tokens.Color.colorBluegrey300,
+internal fun CinemaPalette.colorScheme(): ColorScheme = ColorScheme(
+	background = PageBase,
+	onBackground = Text,
+	button = Button,
+	onButton = Text,
+	buttonFocused = AccentFocused,
+	onButtonFocused = AccentFocusedText,
+	buttonDisabled = Button.copy(alpha = 0.35f),
+	onButtonDisabled = Text.copy(alpha = 0.4f),
+	buttonActive = Accent,
+	onButtonActive = AccentText,
+	input = Input,
+	onInput = TextSoft,
+	inputFocused = ButtonFocused,
+	onInputFocused = Text,
+	rangeControlBackground = ButtonFocused,
+	rangeControlFill = if (isLight) Focus else Accent,
+	rangeControlKnob = Text,
+	seekbarBuffer = Muted,
 	recording = Tokens.Color.colorRed300,
 	onRecording = Tokens.Color.colorRed25,
-	badge = Tokens.Color.colorCyan500,
-	onBadge = Tokens.Color.colorBluegrey100,
-	listHeader = Tokens.Color.colorGrey50,
-	listOverline = Tokens.Color.colorGrey500,
-	listHeadline = Tokens.Color.colorGrey25,
-	listCaption = Tokens.Color.colorGrey200,
+	badge = Apricot,
+	onBadge = AccentText,
+	listHeader = SectionTitle,
+	listOverline = if (isLight) AccentFocused else Accent,
+	listHeadline = Text,
+	listCaption = TextSoft,
 	listButton = Color.Transparent,
-	listButtonFocused = Tokens.Color.colorBluegrey800,
-	surface = Tokens.Color.colorBluegrey900,
+	listButtonFocused = ButtonFocused,
+	surface = Surface,
 	scrim = Tokens.Color.colorBlack.copy(alpha = 0.67f),
 )
 
@@ -79,4 +80,4 @@ data class ColorScheme(
 	val scrim: Color,
 )
 
-val LocalColorScheme = staticCompositionLocalOf { colorScheme() }
+internal val LocalColorScheme = staticCompositionLocalOf<ColorScheme?> { null }

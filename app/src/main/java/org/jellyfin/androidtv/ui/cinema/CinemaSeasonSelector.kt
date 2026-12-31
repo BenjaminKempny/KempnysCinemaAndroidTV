@@ -1,21 +1,13 @@
 package org.jellyfin.androidtv.ui.cinema
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -25,17 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -45,8 +34,6 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.ui.base.Icon
-import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.util.UUID
 
@@ -122,91 +109,25 @@ private fun SeasonDropdown(
 				.border(1.dp, CinemaColors.Border, CinemaDimens.PanelShape)
 				.verticalScroll(rememberScrollState())
 				.padding(DROPDOWN_PADDING),
-			verticalArrangement = Arrangement.spacedBy(4.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			seasons.forEachIndexed { index, season ->
 				val isSelected = season.id == selectedId
 				val focusTarget = isSelected || (selectedId == null && index == 0)
 
-				SeasonDropdownItem(
+				CinemaButton(
 					text = season.name.orEmpty(),
-					selected = isSelected,
+					primary = isSelected,
+					trailingIcon = if (isSelected) painterResource(R.drawable.ic_check) else null,
 					onClick = { onSelect(season.id) },
-					modifier = if (focusTarget) Modifier.focusRequester(initialFocus) else Modifier,
+					modifier = Modifier.fillMaxWidth().semantics { selected = isSelected }
+						.then(if (focusTarget) Modifier.focusRequester(initialFocus) else Modifier),
 				)
 			}
 		}
 	}
 
 	LaunchedEffect(initialFocus) { runCatching { initialFocus.requestFocus() } }
-}
-
-@Composable
-private fun SeasonDropdownItem(
-	text: String,
-	selected: Boolean,
-	onClick: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val interactionSource = remember { MutableInteractionSource() }
-	var focused by remember { mutableStateOf(false) }
-
-	val background by animateColorAsState(
-		targetValue = when {
-			focused -> CinemaColors.AccentFocused
-			selected -> CinemaColors.Button
-			else -> Color.Transparent
-		},
-		animationSpec = CinemaMotion.buttonFocus(),
-		label = "seasonItemBackground",
-	)
-	val contentColor by animateColorAsState(
-		targetValue = when {
-			focused -> CinemaColors.AccentFocusedText
-			selected -> CinemaColors.Accent
-			else -> CinemaColors.Text
-		},
-		animationSpec = CinemaMotion.buttonFocus(),
-		label = "seasonItemContent",
-	)
-
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.height(CinemaDimens.ButtonHeight)
-			.background(background, CinemaDimens.PillShape)
-			.onFocusChanged { focused = it.isFocused }
-			.clickable(
-				interactionSource = interactionSource,
-				indication = null,
-				onClick = onClick,
-			)
-			.padding(horizontal = 18.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Text(
-			text = text,
-			color = contentColor,
-			fontSize = CinemaDimens.ButtonTextSize,
-			fontWeight = if (selected || focused) FontWeight.SemiBold else FontWeight.Normal,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.weight(1f),
-		)
-
-		Spacer(Modifier.width(12.dp))
-
-		if (selected) {
-			Icon(
-				painter = painterResource(R.drawable.ic_check),
-				contentDescription = null,
-				tint = contentColor,
-				modifier = Modifier.size(20.dp),
-			)
-		} else {
-			Spacer(Modifier.size(20.dp))
-		}
-	}
 }
 
 /**
@@ -241,7 +162,7 @@ private class DropdownPositionProvider(
 }
 
 private val DROPDOWN_GAP = 10.dp
-private val DROPDOWN_PADDING = 8.dp
+private val DROPDOWN_PADDING = 16.dp
 private val DROPDOWN_MIN_WIDTH = 240.dp
 private val DROPDOWN_MAX_WIDTH = 360.dp
 private val DROPDOWN_MAX_HEIGHT = 380.dp

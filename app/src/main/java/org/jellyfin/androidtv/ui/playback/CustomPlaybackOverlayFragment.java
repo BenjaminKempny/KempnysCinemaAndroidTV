@@ -59,7 +59,6 @@ import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragmentHelperKt;
 import org.jellyfin.androidtv.ui.livetv.TvManager;
 import org.jellyfin.androidtv.ui.navigation.Destinations;
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository;
-import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerFocusTarget;
 import org.jellyfin.androidtv.ui.playback.cinema.CinemaPlayerOverlayState;
 import org.jellyfin.androidtv.ui.playback.overlay.LeanbackOverlayFragment;
 import org.jellyfin.androidtv.ui.presentation.CardPresenter;
@@ -730,7 +729,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     public void show() {
         if (cinemaMode) {
             if (cinemaOverlayState != null && !cinemaOverlayState.getControlsVisible())
-                cinemaOverlayState.showControls(CinemaPlayerFocusTarget.PlayPause);
+                cinemaOverlayState.showControls();
             return;
         }
 

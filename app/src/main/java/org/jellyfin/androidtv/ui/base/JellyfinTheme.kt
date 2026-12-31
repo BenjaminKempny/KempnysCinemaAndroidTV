@@ -4,6 +4,7 @@ import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import org.jellyfin.androidtv.ui.cinema.CinemaColors
 
 @Composable
 fun JellyfinTheme(
@@ -26,7 +27,7 @@ fun JellyfinTheme(
 
 object JellyfinTheme {
 	val colorScheme: ColorScheme
-		@Composable @ReadOnlyComposable get() = LocalColorScheme.current
+		@Composable @ReadOnlyComposable get() = LocalColorScheme.current ?: CinemaColors.scheme
 
 	val typography: Typography
 		@Composable @ReadOnlyComposable get() = LocalTypography.current

@@ -139,33 +139,8 @@ def main():
         banner.paste(logo, ((bw - logo.width) // 2, (bh - logo.height) // 2), logo)
         save(banner, f"mipmap-{density}", "app_banner.png")
 
-    # Logo used inside the app (splash screen). Transparent, it sits on the cinema shell.
+    # Shared transparent artwork for the splash screen and headers.
     save(square(art, 512), "drawable-nodpi", "kempnys_logo.png")
-
-    # Transparent header logo for the home screen. The gradient K reads on both the dark and
-    # the light theme, so both variants use the unchanged artwork.
-    header = square(art, 512)
-    save(header, "drawable-nodpi", "kempnys_logo_header.png")
-    save(header, "drawable-nodpi", "kempnys_logo_header_light.png")
-
-
-# Text colour of the light cinema palette (CinemaLightPalette.text).
-HEADER_INK_LIGHT_THEME = (14, 22, 32)
-
-
-def recolor_neutrals(image, ink):
-    """Replaces the light, unsaturated parts of the artwork with [ink], keeping coloured
-    accents (the orange play button and wordmark) and the alpha channel untouched."""
-    out = image.copy()
-    pixels = out.load()
-    for y in range(out.height):
-        for x in range(out.width):
-            r, g, b, a = pixels[x, y]
-            if a == 0:
-                continue
-            if max(r, g, b) - min(r, g, b) < 60:
-                pixels[x, y] = ink + (a,)
-    return out
 
 
 if __name__ == "__main__":

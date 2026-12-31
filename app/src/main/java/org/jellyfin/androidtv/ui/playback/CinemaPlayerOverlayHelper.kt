@@ -514,10 +514,6 @@ private class CinemaPlayerHostImpl(
 		}
 	}
 
-	override fun close() {
-		fragment.closePlayer()
-	}
-
 	override fun isSkipPromptVisible(): Boolean = fragment.binding?.skipOverlay?.visible == true
 
 	override fun confirmSkip() {

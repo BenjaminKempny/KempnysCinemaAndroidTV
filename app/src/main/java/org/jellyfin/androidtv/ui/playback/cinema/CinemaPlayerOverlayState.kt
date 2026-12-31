@@ -9,18 +9,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 
-/** Which control receives the focus when the controls open. */
-enum class CinemaPlayerFocusTarget {
-	PlayPause,
-	Timeline,
-}
-
 /**
  * Visibility state of the cinema player overlay.
  *
  * - **hidden**: only the video is visible.
  * - **intro**: logo and metadata only, shown once when an item starts (cinematic start).
- * - **controls**: logo, metadata, center controls, timeline and the action row.
+ * - **controls**: logo, metadata, timeline and the action row.
  */
 @Stable
 class CinemaPlayerOverlayState {
@@ -33,9 +27,6 @@ class CinemaPlayerOverlayState {
 
 	/** Disabled while a popup or panel of the player is open. */
 	var autoHideEnabled by mutableStateOf(true)
-
-	var focusTarget by mutableStateOf(CinemaPlayerFocusTarget.PlayPause)
-		private set
 
 	/** Changes on every interaction to restart the auto hide timer. */
 	var interaction by mutableIntStateOf(0)
@@ -52,8 +43,7 @@ class CinemaPlayerOverlayState {
 
 	val controlsVisible: Boolean get() = visible && !introOnly
 
-	fun showControls(target: CinemaPlayerFocusTarget = CinemaPlayerFocusTarget.PlayPause) {
-		focusTarget = target
+	fun showControls() {
 		introOnly = false
 		openCount++
 		updateVisible(true)
@@ -287,8 +277,6 @@ interface CinemaPlayerHost {
 
 	/** Applies [option] of [panel]. Returns a follow-up panel or null to close the panel. */
 	fun selectOption(panel: CinemaPlayerPanel, option: CinemaPlayerOption): CinemaPlayerPanel?
-
-	fun close()
 
 	fun isSkipPromptVisible(): Boolean
 	fun confirmSkip()

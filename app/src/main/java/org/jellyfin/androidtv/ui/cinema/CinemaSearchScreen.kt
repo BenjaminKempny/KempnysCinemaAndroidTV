@@ -166,7 +166,8 @@ private fun CinemaSearchInput(
 		onValueChange = onQueryChange,
 		singleLine = true,
 		modifier = modifier
-			.height(CinemaDimens.ButtonHeight + 8.dp)
+			.height(CinemaDimens.ButtonHeight)
+			.cinemaFocusRing(focused, CinemaDimens.ButtonHeight / 2)
 			.onFocusChanged { focused = it.isFocused }
 			// Nothing sits above the search field: Up closes the on-screen keyboard instead.
 			.onPreviewKeyEvent { event ->
@@ -192,20 +193,16 @@ private fun CinemaSearchInput(
 					.fillMaxSize()
 					.clip(CinemaDimens.PillShape)
 					.background(if (focused) CinemaColors.ButtonFocused else CinemaColors.Button)
-					.border(
-						width = 1.dp,
-						color = if (focused) CinemaColors.Accent else CinemaColors.Border,
-						shape = CinemaDimens.PillShape,
-					)
-					.padding(horizontal = 20.dp),
+					.border(1.dp, CinemaColors.Border, CinemaDimens.PillShape)
+					.padding(horizontal = CinemaDimens.ButtonPadding),
 			) {
 				Icon(
 					painter = painterResource(R.drawable.ic_search),
 					contentDescription = null,
-					tint = if (focused) CinemaColors.AccentText else CinemaColors.Muted,
-					modifier = Modifier.size(22.dp),
+					tint = if (focused) CinemaColors.Text else CinemaColors.Muted,
+					modifier = Modifier.size(CinemaDimens.ButtonIcon),
 				)
-				Spacer(Modifier.width(14.dp))
+				Spacer(Modifier.width(CinemaDimens.ButtonGap))
 
 				Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
 					if (query.isEmpty()) {

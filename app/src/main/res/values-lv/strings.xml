@@ -222,9 +222,6 @@
     <string name="lbl_end_padding">Starpinājuma beigas</string>
     <string name="lbl_begin_padding">Starpinājuma sākums</string>
     <string name="lbl_on">Ieslēgts</string>
-    <string name="pref_theme_dark">Tumšais (Noklusējums)</string>
-    <string name="pref_theme_emerald">Klasiskais smaragds</string>
-    <string name="pref_app_theme">Lietotnes motīvs</string>
     <string name="lbl_Reset">Atiestatīt</string>
     <string name="pref_button_remapping_description">Nospied jebkuru pogu uz TV pults lai to pārkartētu</string>
     <string name="pref_subtitle_track_button">Subtitru celiņa poga</string>
@@ -298,7 +295,6 @@
     <string name="user_picker_last_user_title">Pēdējo reizi izmantots</string>
     <string name="licenses_link">Licences</string>
     <string name="home_section_active_recordings">Aktīvie ieraksti</string>
-    <string name="pref_theme">Motīvs</string>
     <string name="action_use_password">Izmantot paroli</string>
     <string name="login_quickconnect_step_1">1. Atveriet Jellyfin lietotni tālrunī vai tīmekļa pārlūkprogrammā un pierakstieties savā kontā</string>
     <string name="login_quickconnect_step_2">2. Atveriet lietotāja izvēlni un atveriet lapu Quick Connect</string>
@@ -311,7 +307,6 @@
     <string name="lbl_remove_server">Noņemt serveri</string>
     <string name="lbl_remove_user_content">Noņemt kontu</string>
     <string name="help">Palīdzība</string>
-    <string name="pref_theme_muted_purple">Klusināts violets</string>
     <string name="saved_servers">Saglabātie serveri</string>
     <string name="lbl_start_end_on_schedule">Sākt saskaņā ar grafiku un beigt saskaņā ar grafiku</string>
     <string name="lbl_record_all">Ierakstīs visas epizodes</string>
@@ -408,7 +403,6 @@
     <string name="pref_login">Pierakstīties</string>
     <string name="server_issue_ssl_handshake">Neizdevās SSL rokasspiediens</string>
     <string name="pref_accounts">Konti</string>
-    <string name="pref_customization_description">Motīvs, sākums, pārkartēšana</string>
     <string name="action_use_quickconnect">Izmantot Quick Connect</string>
     <string name="pref_subtitles">Subtitri</string>
     <string name="app_notification_uimode_invalid">Šī lietotne ir optimizēta televizoriem. Mēs iesakām izmantot mūsu mobilo lietotni citās ierīcēs.</string>

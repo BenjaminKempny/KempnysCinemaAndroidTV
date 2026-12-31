@@ -90,7 +90,7 @@ fun KempnyKinoBrand(
 @Composable
 fun KempnyMark(modifier: Modifier = Modifier) {
 	Image(
-		painter = painterResource(R.drawable.kempnys_logo_header),
+		painter = painterResource(R.drawable.kempnys_logo),
 		contentDescription = null,
 		contentScale = ContentScale.Fit,
 		modifier = modifier,

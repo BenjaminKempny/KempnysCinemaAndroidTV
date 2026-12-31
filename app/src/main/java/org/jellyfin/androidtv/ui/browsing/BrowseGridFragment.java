@@ -726,7 +726,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
 
     private void addTools() {
         //Add tools
-        int size = Utils.convertDpToPixel(requireContext(), 26);
+        int size = getResources().getDimensionPixelSize(R.dimen.cinema_button_height);
 
         mSortButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
         mSortButton.setImageResource(R.drawable.ic_sort);

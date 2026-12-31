@@ -73,7 +73,8 @@ Layer 2 (vertikal, bottom→top):  #E00B0B13 → transparent (bei 80%)
 | Card-Subtitle | `0.78rem`, muted, 1 Zeile | `13.sp`, `cinema_muted` |
 | Tab-Item | `min-height 42px`, `padding 10/26`, `0.88rem/600` | `42dp` Höhe, `PaddingValues(26.dp, 10.dp)`, `14.sp` |
 | Button | `min-height 44px`, `padding 11/22`, Gap `9px`, Icon `21px` | min. `48dp`, horizontal `22dp`, Abstand `9dp`, Icon `21dp`, Text `18sp` SemiBold |
-| Quiz-Ergebnisse | Abspielen und Details | `CinemaButton(compact = true)` nebeneinander, `40dp` hoch, Text `16sp`, ohne Icons |
+| Quiz-Ergebnisse | Abspielen und Details | Zwei zentrierte `CinemaIconButton` nebeneinander: Play und Info mit zugänglichen Beschriftungen |
+| Cinema-Player | Zeitstrahl und Einstellungen | OK: Play/Pause, links/rechts: spulen, unten: Einstellungen, oben: zurück zum Zeitstrahl bzw. Overlay ausblenden |
 | Fortschrittsbalken | `3px`, Radius `999px`, Track `#2ED5E8FF`, Progress `cinema_accent` | `LinearProgressIndicator`, `3dp` |
 
 > **10-Foot-Korrektur:** Alle `dp`-Werte oben sind 1:1 aus CSS-px übernommen und für einen Desktop-Betrachtungsabstand dimensioniert. Auf TV **Typografie global um Faktor ~1.3 und Touch-/Fokus-Targets auf min. `48dp` anheben**. Die Web-Codebase macht das für `layout-tv` bereits punktuell (`cinema.scss:968` vergrößert `.cinemaCardMenu` von 36 px auf 44 px) — diese Logik konsequent fortführen.
@@ -163,6 +164,8 @@ Android: eigenes `FocusRingDrawable` bzw. Compose-`Modifier`:
   - Scroll-Snap (`scroll-snap-type: x proximity`) wird auf TV **deaktiviert** — genau wie im Web (`cinema.scss:952-955`), weil es mit fokusgetriebenem Scrolling kollidiert. Stattdessen `bringIntoViewRequester` bzw. `pivotOffsets = PivotOffsets(0.1f)` für konstanten Fokus-Ankerpunkt.
 
 #### Genres im Cinema-Tab
+
+Die Bento-Übersichten verteilen den Platz unter der Überschrift auf alle Kachelreihen. Kurze Listen nutzen die volle verfügbare Fläche, längere bleiben scrollbar. Bei zwei Empfehlungen teilen sich Top-Tipp und Zufallstipp bzw. „Zuletzt gesehen“ die gesamte Breite des Filmrasters.
 
 `GenreData` lädt Filme bzw. Serien über `Items` mit `CollapseBoxSetItems=false` seitenweise. Aus diesem Index erstellt `GenreIndex` die Bento-Kategorien. Während die Übersicht sichtbar ist, lädt die App die `BoxSet`-Liste und die Mitglieder jeder Sammlung über `Items?ParentId=<BoxSet-ID>`. Auch hier werden alle Seiten abgefragt. Nur Titel der aktuellen Bibliothek und des aktuellen Medientyps erscheinen.
 

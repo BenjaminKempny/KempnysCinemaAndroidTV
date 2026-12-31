@@ -1,4 +1,5 @@
 <resources>
+    <dimen name="cinema_button_height">48dp</dimen>
     <dimen name="overscan_horizontal">27dp</dimen>
     <dimen name="overscan_vertical">48dp</dimen>
 

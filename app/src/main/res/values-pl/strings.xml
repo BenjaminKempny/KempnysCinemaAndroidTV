@@ -194,12 +194,9 @@
     <string name="grid_direction_horizontal">Poziomy</string>
     <string name="grid_direction">Kierunek siatki</string>
     <string name="pref_device_model">Model urządzenia</string>
-    <string name="pref_app_theme">Motyw aplikacji</string>
     <string name="watch_now">Oglądaj teraz</string>
     <string name="pref_next_up_timeout_summary">Jak długo należy czekać przed odtworzeniem następnej pozycji</string>
     <string name="pref_about_title">O</string>
-    <string name="pref_theme_emerald">Klasyczny szmaragd</string>
-    <string name="pref_theme_dark">Ciemny (Domyślny)</string>
     <string name="lbl_my_media">Moje media</string>
     <string name="lbl_image_size">Wielkość obrazu</string>
     <string name="lbl_image_type">Typ obrazu</string>
@@ -309,7 +306,6 @@
     <string name="auto_sign_in">Automatyczne logowanie</string>
     <string name="lbl_switch_user">Zmień konto</string>
     <string name="no_network_permissions">Jellyfin wymaga uprawnień sieciowych do działania</string>
-    <string name="pref_theme_muted_purple">Wyciszony fiolet</string>
     <string name="lbl_record_all">Nagra wszystkie odcinki</string>
     <string name="lbl_start_end_on_schedule">Początek i koniec zgodnie z planem</string>
     <string name="lbl_starting_on_schedule_ending_after">Początek zgodnie z planem i zakończenie %1$s po planowanym zakończeniu</string>
@@ -370,13 +366,11 @@
     <string name="pref_subtitles">Napisy</string>
     <string name="pref_video">Wideo</string>
     <string name="pref_playback_description">Wideo, napisy, telewizja, następne</string>
-    <string name="pref_customization_description">Motyw, strona główna, ponowne mapowanie</string>
     <string name="pref_login_description">Serwery, konta, automatyczne logowanie</string>
     <string name="pref_login">Login</string>
     <string name="pref_libraries_description">Zmeń sposób wyświetlania bibliotek</string>
     <string name="pref_libraries">Biblioteki</string>
     <string name="pref_home_description">Skonfiguruj pokazane sekcje</string>
-    <string name="pref_theme">Motyw</string>
     <string name="pref_browsing">Przeglądanie</string>
     <string name="pref_behavior">Zachowanie</string>
     <string name="pref_accounts">Konta</string>

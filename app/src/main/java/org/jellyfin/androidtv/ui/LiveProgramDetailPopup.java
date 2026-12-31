@@ -111,10 +111,8 @@ public class LiveProgramDetailPopup {
             if (Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue())) {
                 if (mProgram.getTimerId() != null) {
                     // cancel button
-                    Button cancel = new Button(mContext);
+                    Button cancel = new Button(mContext, null, 0, R.style.Button_Default);
                     cancel.setText(mContext.getResources().getString(R.string.lbl_cancel_recording));
-                    cancel.setTextColor(Color.WHITE);
-                    cancel.setBackgroundResource(R.drawable.jellyfin_button);
                     cancel.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -133,10 +131,8 @@ public class LiveProgramDetailPopup {
                     mDRecordInfo.setText(mProgram.getStartDate().isBefore(LocalDateTime.now()) ? mContext.getResources().getString(R.string.msg_recording_now) : mContext.getResources().getString(R.string.msg_will_record));
                 } else {
                     // record button
-                    Button rec = new Button(mContext);
+                    Button rec = new Button(mContext, null, 0, R.style.Button_Default);
                     rec.setText(mContext.getResources().getString(R.string.lbl_record));
-                    rec.setTextColor(Color.WHITE);
-                    rec.setBackgroundResource(R.drawable.jellyfin_button);
                     rec.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
@@ -159,10 +155,8 @@ public class LiveProgramDetailPopup {
                 if (Utils.isTrue(mProgram.isSeries())) {
                     if (mProgram.getSeriesTimerId() != null) {
                         // cancel series button
-                        Button cancel = new Button(mContext);
+                        Button cancel = new Button(mContext, null, 0, R.style.Button_Default);
                         cancel.setText(mContext.getResources().getString(R.string.lbl_cancel_series));
-                        cancel.setTextColor(Color.WHITE);
-                        cancel.setBackgroundResource(R.drawable.jellyfin_button);
                         cancel.setOnClickListener(new View.OnClickListener() {
                             @Override
                             public void onClick(View v) {
@@ -188,10 +182,8 @@ public class LiveProgramDetailPopup {
                         mDButtonRow.addView(cancel);
                     } else {
                         // record series button
-                        Button rec = new Button(mContext);
+                        Button rec = new Button(mContext, null, 0, R.style.Button_Default);
                         rec.setText(mContext.getResources().getString(R.string.lbl_record_series));
-                        rec.setTextColor(Color.WHITE);
-                        rec.setBackgroundResource(R.drawable.jellyfin_button);
                         rec.setOnClickListener(new View.OnClickListener() {
                             @Override
                             public void onClick(View v) {
@@ -211,10 +203,8 @@ public class LiveProgramDetailPopup {
                     }
 
                     // manage series button
-                    mSeriesSettingsButton = new Button(mContext);
+                    mSeriesSettingsButton = new Button(mContext, null, 0, R.style.Button_Default);
                     mSeriesSettingsButton.setText(mContext.getResources().getString(R.string.lbl_series_settings));
-                    mSeriesSettingsButton.setTextColor(Color.WHITE);
-                    mSeriesSettingsButton.setBackgroundResource(R.drawable.jellyfin_button);
                     mSeriesSettingsButton.setVisibility(mProgram.getSeriesTimerId() != null ? View.VISIBLE : View.GONE);
                     mSeriesSettingsButton.setOnClickListener(new View.OnClickListener() {
                         @Override
@@ -279,18 +269,15 @@ public class LiveProgramDetailPopup {
     }
 
     private android.widget.ImageButton addImgButton(LinearLayout layout, int imgResource) {
-        android.widget.ImageButton btn = new android.widget.ImageButton(mContext);
+        android.widget.ImageButton btn = new android.widget.ImageButton(mContext, null, 0, R.style.Button_Icon);
         btn.setImageDrawable(ContextCompat.getDrawable(mContext, imgResource));
-        btn.setBackgroundResource(R.drawable.jellyfin_button);
         layout.addView(btn);
         return btn;
     }
 
     private Button addButton(LinearLayout layout, int stringResource) {
-        Button btn = new Button(mContext);
+        Button btn = new Button(mContext, null, 0, R.style.Button_Default);
         btn.setText(mContext.getResources().getString(stringResource));
-        btn.setTextColor(Color.WHITE);
-        btn.setBackgroundResource(R.drawable.jellyfin_button);
         layout.addView(btn);
         return btn;
     }
