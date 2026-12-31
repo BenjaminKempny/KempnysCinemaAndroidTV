@@ -127,9 +127,9 @@ class CinemaHomeFragment : Fragment() {
 					onSelectView = viewModel::setView,
 					onSelectSort = viewModel::setSort,
 					onLoadNextPage = viewModel::loadNextCatalogPage,
-					quizContent = { rail, actions ->
+					quizContent = { rail, actions, height ->
 						val answers by quiz.state.collectAsState()
-						CinemaRecommendationScreen(answers, quiz, actions, rail, viewModel::posterUrl)
+						CinemaRecommendationScreen(answers, quiz, actions, rail, height, viewModel::posterUrl)
 					},
 					modifier = Modifier.fillMaxSize(),
 					selectedRailItem = selectedRail,

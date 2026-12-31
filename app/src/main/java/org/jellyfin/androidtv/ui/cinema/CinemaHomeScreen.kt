@@ -101,7 +101,7 @@ fun CinemaHomeScreen(
 	onSelectView: (CinemaView) -> Unit,
 	onSelectSort: (CinemaSort) -> Unit,
 	onLoadNextPage: () -> Unit,
-	quizContent: @Composable (FocusRequester, CinemaHomeActions) -> Unit,
+	quizContent: @Composable (FocusRequester, CinemaHomeActions, Dp) -> Unit,
 	modifier: Modifier = Modifier,
 	selectedRailItem: CinemaRailItem? = null,
 	secondaryContent: (@Composable (FocusRequester) -> Unit)? = null,
@@ -170,6 +170,8 @@ fun CinemaHomeScreen(
 					val headerHeight = maxOf(headerLogoSize, CinemaDimens.TabHeight + CinemaDimens.TabRowPadding * 2)
 					val gap = if (quiz || genres) 10.dp else CinemaDimens.SectionGap
 					val genreHeight = maxHeight - CinemaDimens.PageGutter - headerHeight - gap
+					val quizPadding = 12.dp
+					val quizHeight = (maxHeight - quizPadding * 2 - headerHeight - gap).coerceAtLeast(1.dp)
 					// Size the whole section to the viewport, not an estimated header height.
 					val heroHeight = (
 						maxHeight - CinemaDimens.PageGutter - CinemaDimens.Overscan
@@ -184,8 +186,8 @@ fun CinemaHomeScreen(
 						contentPadding = PaddingValues(
 							start = if (genres) 0.dp else CinemaDimens.PageGutter,
 							end = if (genres) 0.dp else CinemaDimens.PageGutter,
-							top = if (quiz) 12.dp else CinemaDimens.PageGutter,
-							bottom = if (genres) 0.dp else if (quiz) 12.dp else CinemaDimens.Overscan,
+							top = if (quiz) quizPadding else CinemaDimens.PageGutter,
+							bottom = if (genres) 0.dp else if (quiz) quizPadding else CinemaDimens.Overscan,
 						),
 						verticalArrangement = Arrangement.spacedBy(gap),
 					) {
@@ -225,7 +227,7 @@ fun CinemaHomeScreen(
 								railFocusRequester = railFocusRequester,
 							)
 
-							CinemaView.Quiz -> item(key = "quiz") { quizContent(railFocusRequester, actions) }
+							CinemaView.Quiz -> item(key = "quiz") { quizContent(railFocusRequester, actions, quizHeight) }
 							CinemaView.Collections -> collectionsView(state, actions, posterUrl, railFocusRequester)
 							CinemaView.Genres -> item("genre-browser") {
 								Box(Modifier.fillMaxWidth().height(genreHeight.coerceAtLeast(1.dp))) {

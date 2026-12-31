@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="true" android:state_pressed="true">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="0.98" android:duration="@integer/button_fade_duration" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="0.98" android:duration="@integer/button_fade_duration" />
+        </set>
+    </item>
+    <item android:state_enabled="true" android:state_focused="true">
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1.06" android:duration="@integer/button_fade_duration" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1.06" android:duration="@integer/button_fade_duration" />
+        </set>
+    </item>
+    <item>
+        <set>
+            <objectAnimator android:propertyName="scaleX" android:valueTo="1.0" android:duration="@integer/button_fade_duration" />
+            <objectAnimator android:propertyName="scaleY" android:valueTo="1.0" android:duration="@integer/button_fade_duration" />
+        </set>
+    </item>
+</selector>

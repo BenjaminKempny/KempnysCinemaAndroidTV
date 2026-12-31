@@ -73,6 +73,7 @@ Layer 2 (vertikal, bottom→top):  #E00B0B13 → transparent (bei 80%)
 | Card-Subtitle | `0.78rem`, muted, 1 Zeile | `13.sp`, `cinema_muted` |
 | Tab-Item | `min-height 42px`, `padding 10/26`, `0.88rem/600` | `42dp` Höhe, `PaddingValues(26.dp, 10.dp)`, `14.sp` |
 | Button | `min-height 44px`, `padding 11/22`, Gap `9px`, Icon `21px` | min. `48dp`, horizontal `22dp`, Abstand `9dp`, Icon `21dp`, Text `18sp` SemiBold |
+| Quiz-Fragen | Antwortkacheln | Größe nach verfügbarer Breite und Höhe, `12dp` Rand für Fokusrahmen und Zoom; bei Platzmangel scrollbar |
 | Quiz-Ergebnisse | Abspielen und Details | Zwei zentrierte `CinemaIconButton` nebeneinander: Play und Info mit zugänglichen Beschriftungen |
 | Cinema-Player | Zeitstrahl und Einstellungen | OK: Play/Pause, links/rechts: spulen, unten: Einstellungen, oben: zurück zum Zeitstrahl bzw. Overlay ausblenden |
 | Fortschrittsbalken | `3px`, Radius `999px`, Track `#2ED5E8FF`, Progress `cinema_accent` | `LinearProgressIndicator`, `3dp` |

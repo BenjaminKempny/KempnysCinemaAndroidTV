@@ -166,11 +166,11 @@ class CinemaGridTest {
 					CinemaHomeState(view = view.value, loading = false, showCollections = showCollections.value),
 					CinemaHomeActions({}, {}, {}, {}, {}, {}, onRetryGenres = {}),
 					{ null }, { null }, { view.value = it }, {}, {},
-					quizContent = { rail, actions ->
+					quizContent = { rail, actions, height ->
 						val state = quiz.state.collectAsState().value.copy(genresLoading = false,
 							availableGenres = listOf("Comedy", "Drama", "Thriller", "Action", "Fantasy", "History", "Horror"))
 						BackHandler(state.previousStep != null) { quiz.previous() }
-						CinemaRecommendationScreen(state, quiz, actions, rail) { null }
+						CinemaRecommendationScreen(state, quiz, actions, rail, height) { null }
 					},
 				)
 			}
@@ -190,9 +190,21 @@ class CinemaGridTest {
 		button(R.string.reco_mood_custom).assertIsDisplayed()
 		val tile = button(R.string.reco_mood_custom).fetchSemanticsNode().boundsInRoot
 		assertEquals(tile.width, tile.height, 1f)
+		fun checkFocusClearance() {
+			val grid = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().last().boundsInRoot
+			val focused = compose.onNode(isFocused()).fetchSemanticsNode().boundsInRoot
+			val ring = with(compose.density) { 6.dp.toPx() }
+			assertTrue(focused.top - grid.top >= ring && grid.bottom - focused.bottom >= ring)
+		}
+		checkFocusClearance()
+		press(Key.DirectionDown)
+		checkFocusClearance()
+		press(Key.DirectionUp)
+		button(R.string.reco_mood_laugh).assertIsFocused()
 		press(Key.DirectionRight)
 		press(Key.DirectionCenter)
 		button(R.string.reco_company_alone).assertIsFocused()
+		checkFocusClearance()
 		val selected = button(R.string.reco_company_alone).fetchSemanticsNode().boundsInRoot
 		val neighbor = button(R.string.reco_company_couple).fetchSemanticsNode().boundsInRoot
 		assertTrue(selected.bottom > neighbor.bottom && selected.top < neighbor.top)
@@ -285,7 +297,7 @@ class CinemaGridTest {
 					CinemaHomeState(view = CinemaView.Quiz, loading = false),
 					CinemaHomeActions({}, { played = it.id }, {}, {}, {}, {}, onRetryGenres = {}),
 					{ null }, { null }, {}, {}, {},
-					quizContent = { rail, actions -> CinemaRecommendationScreen(answers.value, quiz, actions, rail) { null } },
+					quizContent = { rail, actions, height -> CinemaRecommendationScreen(answers.value, quiz, actions, rail, height) { null } },
 				)
 			}
 		}
@@ -331,7 +343,7 @@ class CinemaGridTest {
 				CinemaHomeScreen(
 					CinemaHomeState(view = CinemaView.Genres, loading = false, genres = index),
 					CinemaHomeActions({}, {}, {}, {}, {}, {}, onRetryGenres = {}),
-					{ null }, { null }, {}, {}, {}, quizContent = { _, _ -> },
+					{ null }, { null }, {}, {}, {}, quizContent = { _, _, _ -> },
 				)
 			}
 		}
@@ -433,7 +445,7 @@ class CinemaGridTest {
 						CinemaHomeState(view = view.value, loading = false, genres = index),
 						CinemaHomeActions({}, {}, {}, {}, {}, {}, onRetryGenres = {}),
 						{ null }, { null }, { view.value = it }, {}, {},
-						quizContent = { _, _ -> },
+						quizContent = { _, _, _ -> },
 					)
 				}
 			}

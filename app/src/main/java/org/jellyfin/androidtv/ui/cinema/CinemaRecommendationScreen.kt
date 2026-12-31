@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,18 +83,22 @@ internal fun CinemaRecommendationScreen(
 	quiz: CinemaRecommendationViewModel,
 	actions: CinemaHomeActions,
 	rail: FocusRequester,
+	viewportHeight: Dp,
 	posterUrl: (BaseItemDto) -> String?,
 ) {
 	val target = remember { FocusRequester() }
 	var keyboard by remember { mutableStateOf(false) }
 	val step = state.step
+	val isQuestionGrid = state.questionNumber != null && step != RecommendationStep.Genres
 	// Selection follows focus in the tab strip. Only take focus after entering the quiz.
 	LaunchedEffect(step, state.genresLoading) {
 		if (keyboard && !state.genresLoading) target.requestFocus()
 	}
 	Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
 		BoxWithConstraints(
-			Modifier.widthIn(max = 852.dp).fillMaxWidth().clipToBounds().padding(top = 8.dp)
+			Modifier.widthIn(max = 852.dp).fillMaxWidth()
+				.then(if (isQuestionGrid) Modifier.heightIn(max = viewportHeight) else Modifier)
+				.clipToBounds().padding(top = 8.dp)
 				.pointerInput(Unit) {
 					awaitPointerEventScope {
 						while (true) {
@@ -122,7 +129,7 @@ internal fun CinemaRecommendationScreen(
 						Modifier.fillMaxWidth().graphicsLayer {
 							alpha = entry.value
 							translationX = (1f - alpha) * 18.dp.toPx() * if (state.backwards) -1 else 1
-						}.padding(horizontal = 8.dp, vertical = 6.dp),
+						}.then(if (isQuestionGrid) Modifier else Modifier.padding(horizontal = 8.dp, vertical = 6.dp)),
 						horizontalAlignment = Alignment.CenterHorizontally,
 						verticalArrangement = Arrangement.spacedBy(10.dp),
 					) {
@@ -139,7 +146,7 @@ internal fun CinemaRecommendationScreen(
 								CinemaButton(stringResource(R.string.genre_retry), quiz::retry, Modifier.focusRequester(target), primary = true)
 							}
 							step == RecommendationStep.Genres -> GenrePicker(state, quiz, target, width)
-							else -> Questions(state, quiz, target, width)
+							else -> Questions(state, quiz, target)
 						}
 					}
 				}
@@ -216,7 +223,7 @@ private fun Hint(text: String) {
 private class Answer(val emoji: String, val label: Int, val hint: String, val chosen: Boolean, val select: () -> Unit)
 
 @Composable
-private fun Questions(state: RecommendationState, quiz: CinemaRecommendationViewModel, target: FocusRequester, width: Dp) {
+private fun Questions(state: RecommendationState, quiz: CinemaRecommendationViewModel, target: FocusRequester) {
 	val answers: List<Answer> = when (state.step) {
 		RecommendationStep.Mood -> buildList {
 			state.availableMoods.forEach {
@@ -239,10 +246,28 @@ private fun Questions(state: RecommendationState, quiz: CinemaRecommendationView
 		}
 		else -> return
 	}
-	val gap = 12.dp
-	val columns = ((width + gap) / (116.dp + gap)).toInt().coerceIn(1, 5)
-	val size = minOf(132.dp, (width + gap) / columns - gap)
 	val focusIndex = answers.indexOfFirst { it.chosen }.coerceAtLeast(0)
+	BoxWithConstraints(Modifier.fillMaxWidth()) {
+		// Keep the scaled tile and its outer focus ring inside the animated layer.
+		val inset = 12.dp
+		val gap = 12.dp
+		val width = maxWidth - inset * 2
+		val columns = ((width + gap) / (116.dp + gap)).toInt().coerceIn(1, 5)
+		val rows = (answers.size + columns - 1) / columns
+		val rowHeight = (maxHeight - inset * 2 - gap * (rows - 1)) / rows
+		val size = minOf(132.dp, (width + gap) / columns - gap, rowHeight.coerceAtLeast(116.dp))
+		Column(
+			Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(inset),
+			horizontalAlignment = Alignment.CenterHorizontally,
+			verticalArrangement = Arrangement.spacedBy(gap),
+		) {
+			AnswerRows(answers, columns, focusIndex, target, size, gap)
+		}
+	}
+}
+
+@Composable
+private fun AnswerRows(answers: List<Answer>, columns: Int, focusIndex: Int, target: FocusRequester, size: Dp, gap: Dp) {
 	answers.chunked(columns).forEachIndexed { row, items ->
 		Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
 			items.forEachIndexed { index, answer ->
