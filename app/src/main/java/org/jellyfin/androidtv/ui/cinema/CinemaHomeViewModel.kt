@@ -280,7 +280,8 @@ class CinemaHomeViewModel(
 
 					CinemaView.Genres -> {
 						val titles = data.library(libraryId, snapshot.mediaType)
-						val preload = titles.isNotEmpty() && (snapshot.mediaType == CinemaMediaType.Movies || options.categories.isNotEmpty())
+						val preload = titles.isNotEmpty() && options.sections.isNotEmpty() &&
+							(options.sections != setOf(GenreSection.Discover) || options.categories.isNotEmpty())
 						val preview = GenreIndex(titles, snapshot.mediaType, emptyList(), options)
 						if (preload) {
 							ensureActive()

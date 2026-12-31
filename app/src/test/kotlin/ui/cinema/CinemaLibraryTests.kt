@@ -135,7 +135,7 @@ class CinemaLibraryTests : FunSpec({
 	test("show genres fetch only selected boxes and reuse membership and titles from disk") {
 		val boxes = (1..3).map { libraryItem(it, BaseItemKind.BOX_SET) }
 		val show = libraryItem(4, BaseItemKind.SERIES)
-		val options = GenreOptions(categories = setOf(boxes.last().id.toString()))
+		val options = GenreOptions(sections = setOf(GenreSection.Discover), categories = setOf(boxes.last().id.toString()))
 		val requests = ConcurrentLinkedQueue<Map<String, Any?>>()
 		val api = LibraryTestApi { _, query ->
 			if (query["includeItemTypes"] == setOf(BaseItemKind.BOX_SET)) libraryResponse(boxes)
@@ -219,11 +219,12 @@ class CinemaLibraryTests : FunSpec({
 		vm.configureGenres("account", GenreOptions())
 		vm.setView(CinemaView.Genres)
 		val first = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
-		first.cardsFor(first.categories.single()).map { it.id } shouldBe boxes.map { it.id }
+		first.cardsFor(first.sections.getValue(GenreSection.Genres).single()).map { it.id } shouldBe boxes.map { it.id }
 		queries.size shouldBe 10
 		vm.configureGenres("account", GenreOptions(categories = setOf(boxes.last().id.toString())))
 		val changed = withTimeout(5_000) { vm.state.first { !it.loading }.genres!! }
-		changed.categories.size shouldBe 2
+		changed.sections.getValue(GenreSection.Collections).size shouldBe 2
+		changed.sections.getValue(GenreSection.Discover).single().key.kind shouldBe GenreKind.Curated
 		queries.size shouldBe 10
 	}
 

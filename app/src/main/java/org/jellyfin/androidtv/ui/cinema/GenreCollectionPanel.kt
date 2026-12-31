@@ -54,6 +54,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
 
 private const val COLLECTION_MS = 220
@@ -134,7 +135,8 @@ internal fun CollectionPanel(
 	val reveal = remember { Animatable(if (reduced) 1f else 0f) }
 	val first = remember { FocusRequester() }
 	val inCategory = remember(category) { category.titles.mapTo(hashSetOf()) { it.id } }
-	val count = pluralStringResource(R.plurals.movies, stack.parts.size, stack.parts.size.toString())
+	val count = if (stack.parts.first().type == BaseItemKind.SERIES) genreCount(stack.parts.size)
+	else pluralStringResource(R.plurals.movies, stack.parts.size, stack.parts.size.toString())
 	val years = remember(stack) { stack.years }
 	LaunchedEffect(Unit) {
 		if (!reduced) reveal.animateTo(1f, tween(COLLECTION_MS))

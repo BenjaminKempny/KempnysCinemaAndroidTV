@@ -31,7 +31,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -95,6 +94,7 @@ internal fun GenreDetail(
 	}
 	CinemaLazyColumn(
 		state = list,
+		centerFocus = false,
 		modifier = Modifier.fillMaxSize().onPreviewKeyEvent {
 			if (panelRow < 0 || it.key != Key.Escape) return@onPreviewKeyEvent false
 			if (it.type == KeyEventType.KeyUp) close()
@@ -106,7 +106,6 @@ internal fun GenreDetail(
 		item("category-header") {
 			CinemaPageTitle(
 				text = title,
-				brush = CinemaColors.TitleBrush ?: Brush.horizontalGradient(listOf(CinemaPastel.LavenderMid, CinemaPastel.Peach)),
 			)
 		}
 		when {
@@ -177,9 +176,12 @@ private fun GenreHighlights(category: GenreCategory, first: FocusRequester, rail
 	BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
 		val side = minOf(240.dp, (maxWidth - gap) / 2)
 		Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
-			HighlightTile(top, Modifier.size(side).focusRequester(first).railOnLeft(rail, true), true, open)
+			val tileSize = if (others.singleOrNull()?.kind == HighlightKind.Random) {
+				Modifier.weight(1f).height(side)
+			} else Modifier.size(side)
+			HighlightTile(top, tileSize.focusRequester(first).railOnLeft(rail, true), true, open)
 			if (others.isNotEmpty()) {
-				val size = if (others.size == 1) Modifier.size(side) else Modifier.weight(1f).height(side)
+				val size = if (others.size == 1) tileSize else Modifier.weight(1f).height(side)
 				Column(size, verticalArrangement = Arrangement.spacedBy(gap)) {
 					others.forEach { highlight ->
 						HighlightTile(highlight, Modifier.fillMaxWidth().weight(1f), others.size == 1, open)

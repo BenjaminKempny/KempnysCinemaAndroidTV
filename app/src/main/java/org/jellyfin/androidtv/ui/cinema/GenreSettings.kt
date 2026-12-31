@@ -2,6 +2,14 @@ package org.jellyfin.androidtv.ui.cinema
 
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,15 +21,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -30,6 +48,7 @@ import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.genresApi
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.compose.koinInject
@@ -39,17 +58,29 @@ import java.io.IOException
 internal class GenreAccount(context: Context, val name: String) {
 	private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
-	fun read() = GenreOptions(
-		showCollections = prefs.getBoolean("showCollections", true),
-		decades = prefs.getBoolean("decades", true),
-		hidden = prefs.getStringSet("hidden", null).orEmpty(),
-		categories = prefs.getStringSet("categories", null).orEmpty(),
-		ungrouped = prefs.getStringSet("ungrouped", null).orEmpty(),
-	)
+	fun read(): GenreOptions {
+		val curated = prefs.getStringSet("categories", null).orEmpty()
+		val legacy = if (prefs.contains("excludedCollections")) emptySet() else curated
+		val sections = prefs.getStringSet("sections", null)
+		val automatic = prefs.getStringSet("automatic", null)
+		return GenreOptions(
+			showCollections = prefs.getBoolean("showCollections", true),
+			sections = GenreSection.entries.filterTo(mutableSetOf()) {
+				sections?.contains(it.name) ?: (it != GenreSection.Decades || prefs.getBoolean("decades", true))
+			},
+			automatic = automaticGenres.filterTo(mutableSetOf()) { automatic == null || it.name in automatic },
+			hidden = prefs.getStringSet("hidden", null).orEmpty(),
+			categories = curated,
+			ungrouped = prefs.getStringSet("ungrouped", null).orEmpty() + legacy,
+			excludedCollections = prefs.getStringSet("excludedCollections", null) ?: legacy,
+		)
+	}
 
 	fun write(options: GenreOptions) = prefs.edit {
 		putBoolean("showCollections", options.showCollections)
-		putBoolean("decades", options.decades)
+		putStringSet("sections", options.sections.map { it.name }.toSet())
+		putStringSet("automatic", options.automatic.map { it.name }.toSet())
+		putStringSet("excludedCollections", options.excludedCollections)
 		putStringSet("hidden", options.hidden)
 		putStringSet("categories", options.categories)
 		putStringSet("ungrouped", options.ungrouped)
@@ -66,7 +97,66 @@ internal fun rememberGenreAccount(): GenreAccount? {
 }
 
 private enum class Checklist(val title: Int) {
-	Visible(R.string.genre_visible), Categories(R.string.genre_categories), Grouping(R.string.genre_grouping)
+	Sections(R.string.genre_sections), Automatic(R.string.genre_auto), Assign(R.string.genre_assign), Visible(R.string.genre_visible)
+}
+
+internal val GenreSection.labelId get() = when (this) {
+	GenreSection.Genres -> R.string.cinema_tab_genres
+	GenreSection.Decades -> R.string.genre_decades
+	GenreSection.Collections -> R.string.cinema_tab_collections
+	GenreSection.Discover -> R.string.genre_discover
+}
+
+private enum class Assignment(val title: Int) {
+	Stack(R.string.genre_stacks), Collections(R.string.cinema_tab_collections), Discover(R.string.genre_discover);
+
+	fun checked(options: GenreOptions, id: String) = when (this) {
+		Stack -> id !in options.ungrouped
+		Collections -> id !in options.excludedCollections
+		Discover -> id in options.categories
+	}
+
+	fun update(options: GenreOptions, ids: Set<String>, enabled: Boolean) = when (this) {
+		Stack -> options.copy(ungrouped = if (enabled) options.ungrouped - ids else options.ungrouped + ids)
+		Collections -> options.copy(excludedCollections = if (enabled) options.excludedCollections - ids else options.excludedCollections + ids)
+		Discover -> options.copy(categories = if (enabled) options.categories + ids else options.categories - ids)
+	}
+}
+
+@Composable
+private fun AssignmentRow(name: String, ids: Set<String>, options: GenreOptions, first: FocusRequester?, save: (GenreOptions) -> Unit) {
+	val colors = JellyfinTheme.colorScheme
+	Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+		Text(name, Modifier.weight(1.5f), fontSize = 13.sp)
+		for (column in Assignment.entries) {
+			val count = ids.count { column.checked(options, it) }
+			val state = when (count) {
+				0 -> ToggleableState.Off
+				ids.size -> ToggleableState.On
+				else -> ToggleableState.Indeterminate
+			}
+			val title = stringResource(column.title)
+			var focused by remember { mutableStateOf(false) }
+			val id = "${column.name}-${if (first != null) "all" else ids.single()}"
+			val focus = if (first != null && column == Assignment.Stack) Modifier.focusKey(id, first) else Modifier.focusKey(id)
+			Column(
+				Modifier.weight(1f).then(focus).onFocusChanged { focused = it.isFocused }
+					.background(if (focused) colors.buttonFocused else Color.Transparent, JellyfinTheme.shapes.small)
+					.semantics { contentDescription = "$name, $title" }
+					.triStateToggleable(state, role = Role.Checkbox) { save(column.update(options, ids, state != ToggleableState.On)) }
+					.padding(vertical = 10.dp),
+				horizontalAlignment = Alignment.CenterHorizontally,
+			) {
+				val color = if (focused) colors.onButtonFocused else colors.onButton
+				if (first != null) Text(title, fontSize = 12.sp, color = color)
+				Box(contentAlignment = Alignment.Center) {
+					Checkbox(state == ToggleableState.On, containerColor = color,
+						contentColor = if (focused) colors.buttonFocused else colors.background)
+					if (state == ToggleableState.Indeterminate) Box(Modifier.size(10.dp, 2.dp).background(color))
+				}
+			}
+		}
+	}
 }
 
 private suspend fun ApiClient.genreChoices(): Map<String, String> {
@@ -100,7 +190,11 @@ internal fun GenreSettings() {
 	var failed by remember { mutableStateOf(false) }
 	var retry by remember { mutableStateOf(0) }
 	val page = section
-	val choices = if (page == Checklist.Visible) genres else boxes
+	val choices = when (page) {
+		Checklist.Visible -> genres
+		Checklist.Assign -> boxes
+		else -> emptyMap()
+	}
 	fun save(value: GenreOptions) {
 		account.write(value)
 		options = value
@@ -112,7 +206,16 @@ internal fun GenreSettings() {
 		try {
 			if (page == Checklist.Visible) genres = withContext(Dispatchers.IO) { api.genreChoices() }
 			else boxes = withContext(Dispatchers.IO) {
-				api.genreBoxSets().associate { it.id.toString() to it.cinemaTitle }
+				api.genreBoxSets().associate { box ->
+					val count = box.childCount ?: run {
+						val page by api.itemsApi.getItems(
+							parentId = box.id, limit = 1, enableTotalRecordCount = true,
+							enableImages = false, enableUserData = false, collapseBoxSetItems = false,
+						)
+						page.totalRecordCount
+					}
+					box.id.toString() to "${box.cinemaTitle} ($count)"
+				}
 			}
 		} catch (error: ApiClientException) {
 			Timber.w(error, "Loading genre choices failed")
@@ -128,12 +231,11 @@ internal fun GenreSettings() {
 		SettingsColumn {
 			item { ListSection(headingContent = { Text(stringResource(page?.title ?: R.string.cinema_tab_genres)) }) }
 			if (page == null) {
-				item {
+				items(Checklist.entries) { entry ->
 					ListButton(
-						onClick = { save(options.copy(decades = !options.decades)) },
-						headingContent = { Text(stringResource(R.string.genre_decades)) },
-						trailingContent = { Checkbox(checked = options.decades) },
-						modifier = if (lastSection == null) Modifier.focusKey("decades", first) else Modifier.focusKey("decades"),
+						onClick = { section = entry },
+						headingContent = { Text(stringResource(entry.title)) },
+						modifier = if ((lastSection ?: Checklist.Sections) == entry) Modifier.focusKey(entry.name, first) else Modifier.focusKey(entry.name),
 					)
 				}
 				item {
@@ -144,11 +246,24 @@ internal fun GenreSettings() {
 						modifier = Modifier.focusKey("showCollections"),
 					)
 				}
-				items(Checklist.entries) { entry ->
+			} else if (page == Checklist.Sections || page == Checklist.Automatic) {
+				val labels = if (page == Checklist.Sections) GenreSection.entries.associate { it.name to it.labelId }
+				else linkedMapOf(
+					GenreKind.Short.name to R.string.genre_short_setting, GenreKind.Long.name to R.string.genre_long_setting,
+					GenreKind.Rated.name to R.string.genre_rated_setting, GenreKind.Added.name to R.string.genre_added_setting,
+				)
+				items(labels.keys.toList()) { id ->
+					val checked = if (page == Checklist.Sections) GenreSection.valueOf(id) in options.sections
+					else GenreKind.valueOf(id) in options.automatic
 					ListButton(
-						onClick = { section = entry },
-						headingContent = { Text(stringResource(entry.title)) },
-						modifier = if (lastSection == entry) Modifier.focusKey(entry.name, first) else Modifier.focusKey(entry.name),
+						onClick = {
+							fun <T> Set<T>.toggle(value: T) = if (checked) this - value else this + value
+							save(if (page == Checklist.Sections) options.copy(sections = options.sections.toggle(GenreSection.valueOf(id)))
+							else options.copy(automatic = options.automatic.toggle(GenreKind.valueOf(id))))
+						},
+						headingContent = { Text(stringResource(labels.getValue(id))) },
+						trailingContent = { Checkbox(checked) },
+						modifier = if (id == labels.keys.first()) Modifier.focusKey(id, first) else Modifier.focusKey(id),
 					)
 				}
 			} else if (failed || choices.isNullOrEmpty()) {
@@ -161,37 +276,24 @@ internal fun GenreSettings() {
 						modifier = Modifier.focusKey("retry", first),
 					)
 				}
-			} else {
-				fun change(ids: Set<String>, checked: Boolean) {
-					fun Set<String>.changeTo(add: Boolean) = if (add) this + ids else this - ids
-					save(when (page) {
-						Checklist.Visible -> options.copy(hidden = options.hidden.changeTo(!checked))
-						Checklist.Categories -> options.copy(categories = options.categories.changeTo(checked))
-						Checklist.Grouping -> options.copy(ungrouped = options.ungrouped.changeTo(!checked))
-					})
+			} else if (page == Checklist.Assign) {
+				item { AssignmentRow(stringResource(R.string.genre_collection), choices.keys, options, first, ::save) }
+				items(choices.keys.toList(), key = { it }) { id ->
+					AssignmentRow(choices.getValue(id), setOf(id), options, null, ::save)
 				}
+			} else {
 				items(listOf(true, false)) { all ->
 					ListButton(
-						onClick = {
-							val ids = if (page == Checklist.Grouping) choices.keys - options.categories else choices.keys
-							change(ids, all)
-						},
+						onClick = { save(options.copy(hidden = if (all) options.hidden - choices.keys else options.hidden + choices.keys)) },
 						headingContent = { Text(stringResource(if (all) R.string.genre_all else R.string.genre_none)) },
 						modifier = if (all) Modifier.focusKey("bulk-all", first) else Modifier.focusKey("bulk-none"),
 					)
 				}
 				items(choices.keys.toList(), key = { it }) { id ->
-					val disabled = page == Checklist.Grouping && id in options.categories
-					val checked = when (page) {
-						Checklist.Visible -> id !in options.hidden
-						Checklist.Categories -> id in options.categories
-						Checklist.Grouping -> !disabled && id !in options.ungrouped
-					}
+					val checked = id !in options.hidden
 					ListButton(
-						enabled = !disabled,
-						onClick = { change(setOf(id), !checked) },
+						onClick = { save(options.copy(hidden = if (checked) options.hidden + id else options.hidden - id)) },
 						headingContent = { Text(choices.getValue(id)) },
-						captionContent = if (disabled) ({ Text(stringResource(R.string.genre_used)) }) else null,
 						trailingContent = { Checkbox(checked = checked) },
 						modifier = Modifier.focusKey("choice-$id"),
 					)

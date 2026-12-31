@@ -17,11 +17,18 @@ import java.util.concurrent.ConcurrentHashMap
 
 internal data class GenreOptions(
 	val showCollections: Boolean = true,
-	val decades: Boolean = true,
+	val sections: Set<GenreSection> = GenreSection.entries.toSet(),
+	val automatic: Set<GenreKind> = automaticGenres.toSet(),
 	val hidden: Set<String> = emptySet(),
 	val categories: Set<String> = emptySet(),
 	val ungrouped: Set<String> = emptySet(),
-)
+	val excludedCollections: Set<String> = emptySet(),
+) {
+	fun needsBox(id: String): Boolean =
+		(GenreSection.Collections in sections && id !in excludedCollections) ||
+			(GenreSection.Discover in sections && id in categories) ||
+			((GenreSection.Genres in sections || GenreSection.Decades in sections) && id !in ungrouped)
+}
 
 @Serializable
 internal data class GenreCollection(val id: UUID, val name: String, val members: Set<UUID>, val posterTag: String? = null)
@@ -49,6 +56,7 @@ internal data class GenreTitle(
 	val seriesPrimaryImageTag: String?,
 	val seriesThumbImageTag: String?,
 	val premiereDay: Long? = null,
+	val added: String? = null,
 ) {
 	constructor(item: BaseItemDto) : this(
 		item.id, item.type, item.cinemaTitle, item.productionYear ?: item.premiereDate?.year, item.runTimeTicks, item.communityRating,
@@ -56,6 +64,7 @@ internal data class GenreTitle(
 		item.parentPrimaryImageTag, item.parentThumbItemId, item.parentThumbImageTag, item.parentBackdropItemId,
 		item.parentBackdropImageTags, item.seriesId, item.seriesPrimaryImageTag, item.seriesThumbImageTag,
 		item.premiereDate?.toLocalDate()?.toEpochDay(),
+		item.dateCreated?.toString(),
 	)
 
 	val releaseDay: Long
@@ -71,7 +80,13 @@ internal data class GenreTitle(
 		seriesPrimaryImageTag = seriesPrimaryImageTag, seriesThumbImageTag = seriesThumbImageTag,
 	)
 }
-internal enum class GenreKind { Genre, Decade, Collection, Short, Rated }
+internal enum class GenreSection { Genres, Decades, Collections, Discover }
+internal enum class GenreKind(val section: GenreSection) {
+	Genre(GenreSection.Genres), Decade(GenreSection.Decades), Collection(GenreSection.Collections),
+	Short(GenreSection.Discover), Long(GenreSection.Discover), Rated(GenreSection.Discover),
+	Added(GenreSection.Discover), Curated(GenreSection.Discover),
+}
+internal val automaticGenres = listOf(GenreKind.Short, GenreKind.Long, GenreKind.Rated, GenreKind.Added)
 internal data class GenreKey(val kind: GenreKind, val value: String = "") {
 	val id = "${kind.name}:$value"
 }
@@ -84,7 +99,9 @@ internal data class GenreCategory(
 	val titles: List<GenreTitle>,
 	val backdrop: GenreBackdrop?,
 ) {
-	val highlights = buildList {
+	val highlights by lazy { buildHighlights() }
+
+	private fun buildHighlights() = buildList {
 		val recent = if (titles.size == 1) null else titles.asSequence()
 			.filter { it.userData?.lastPlayedDate != null || it.startedProgress != null || it.userData?.played == true }
 			.maxByOrNull { it.userData?.lastPlayedDate ?: LocalDateTime.MIN }
@@ -128,6 +145,8 @@ class GenreIndex internal constructor(
 	options: GenreOptions,
 ) {
 	internal val categories: List<GenreCategory>
+	internal val sections: Map<GenreSection, List<GenreCategory>>
+	internal val covers: Map<GenreSection, GenreBackdrop?>
 	private val owners = mutableMapOf<UUID, GenreCard>()
 	private val cards = ConcurrentHashMap<GenreKey, List<GenreCard>>()
 
@@ -136,28 +155,40 @@ class GenreIndex internal constructor(
 		val names = mutableMapOf<GenreKey, String>()
 		val byId = titles.associateBy { it.id }
 		val shortLimit = (if (media == CinemaMediaType.Movies) 90L else 30L) * 600_000_000L
+		val longLimit = (if (media == CinemaMediaType.Movies) 120L else 60L) * 600_000_000L
 		for (item in byId.values) {
 			fun add(key: GenreKey) {
+				if (key.kind.section !in options.sections) return
+				if (key.kind.section == GenreSection.Discover && key.kind !in options.automatic) return
 				buckets.getOrPut(key) { mutableListOf() }.add(item)
 			}
 			for (genre in item.genres.orEmpty().distinct()) {
 				if (genre.isNotBlank() && genre !in options.hidden) add(GenreKey(GenreKind.Genre, genre))
 			}
 			val year = item.productionYear
-			if (options.decades && year != null && year > 0) add(GenreKey(GenreKind.Decade, (year / 10 * 10).toString()))
+			if (year != null && year > 0) add(GenreKey(GenreKind.Decade, (year / 10 * 10).toString()))
 			if ((item.runTimeTicks ?: 0L) in 1L..shortLimit) add(GenreKey(GenreKind.Short))
-			if ((item.communityRating ?: 0f) >= 8f) add(GenreKey(GenreKind.Rated))
+			if ((item.runTimeTicks ?: 0L) > longLimit) add(GenreKey(GenreKind.Long))
+			if ((item.communityRating ?: 0f) >= 7.5f) add(GenreKey(GenreKind.Rated))
+		}
+		if (GenreSection.Discover in options.sections && GenreKind.Added in options.automatic) {
+			val recent = byId.values.filter { it.added != null }.sortedByDescending { it.added }.take(30)
+			if (recent.isNotEmpty()) buckets[GenreKey(GenreKind.Added)] = recent.toMutableList()
 		}
 		val stacks = mutableListOf<GenreCard>()
 		for (box in collections) {
 			val id = box.id.toString()
 			val members = box.members.mapNotNullTo(mutableListOf()) { byId[it] }
-			if (id in options.categories) {
-				if (members.isEmpty()) continue
-				val key = GenreKey(GenreKind.Collection, id)
+			if (members.isEmpty()) continue
+			fun addBox(kind: GenreKind) {
+				if (kind.section !in options.sections) return
+				val key = GenreKey(kind, id)
 				names[key] = box.name
 				buckets[key] = members
-			} else if (media == CinemaMediaType.Movies && id !in options.ungrouped && members.size >= 2) {
+			}
+			if (id !in options.excludedCollections) addBox(GenreKind.Collection)
+			if (id in options.categories) addBox(GenreKind.Curated)
+			if (id !in options.ungrouped && members.size >= 2) {
 				members.sortWith(compareBy({ it.releaseDay }, { it.cinemaTitle }, { it.id }))
 				stacks += GenreCard(box.id, box.name, members, box.posterTag)
 			}
@@ -172,11 +203,27 @@ class GenreIndex internal constructor(
 				val index = item.backdropImageTags.orEmpty().indexOfFirst { it.isNotBlank() && used.add(it) }
 				if (index >= 0) GenreBackdrop(item, index) else null
 			}
-			GenreCategory(key, names[key] ?: key.value, items, art)
+			val fallback = items.firstOrNull { !it.backdropImageTags.isNullOrEmpty() }
+			GenreCategory(key, names[key] ?: key.value, items, art ?: fallback?.let { GenreBackdrop(it, 0) })
 		}
-		val (decades, other) = result.partition { it.key.kind == GenreKind.Decade }
-		categories = decades.sortedByDescending { it.key.value.toInt() } +
-			other.sortedWith(compareByDescending<GenreCategory> { it.titles.size }.thenBy { it.name })
+		val collator = Collator.getInstance()
+		val grouped = result.groupBy { it.key.kind.section }
+		sections = GenreSection.entries.filter { it in grouped }.associateWith { section ->
+			val items = grouped.getValue(section)
+			when (section) {
+				GenreSection.Decades -> items.sortedByDescending { it.key.value.toInt() }
+				GenreSection.Genres -> items.sortedWith(compareByDescending<GenreCategory> { it.titles.size }.thenBy(collator) { it.name })
+				else -> items.sortedWith(compareBy<GenreCategory> { it.key.kind }.thenBy(collator) { it.name })
+			}
+		}
+		categories = sections.values.flatten()
+		val featured = mutableSetOf<UUID>()
+		covers = sections.mapValues { (_, items) ->
+			val candidates = items.asSequence().flatMap { it.titles.asSequence() }
+			val item = candidates.firstOrNull { !it.backdropImageTags.isNullOrEmpty() && featured.add(it.id) }
+				?: candidates.firstOrNull { !it.backdropImageTags.isNullOrEmpty() }
+			item?.let { GenreBackdrop(it, 0) }
+		}
 	}
 
 	internal fun cachedCards(category: GenreCategory) = cards[category.key]
@@ -185,8 +232,11 @@ class GenreIndex internal constructor(
 		val collator = Collator.getInstance()
 		val seen = mutableSetOf<UUID>()
 		buildList {
-			for (item in category.titles.sortedWith(compareBy(collator) { it.cinemaTitle })) {
-				val stack = owners[item.id]
+			val sorted = if (category.key.kind == GenreKind.Added) category.titles
+			else category.titles.sortedWith(compareBy(collator) { it.cinemaTitle })
+			val group = category.key.kind == GenreKind.Genre || category.key.kind == GenreKind.Decade
+			for (item in sorted) {
+				val stack = if (group) owners[item.id] else null
 				if (stack == null) add(GenreCard(item.id, item.cinemaTitle, listOf(item)))
 				else if (seen.add(stack.id)) add(stack)
 			}

@@ -279,8 +279,6 @@
     <string name="lbl_image_type">Image type</string>
     <string name="lbl_image_size">Image size</string>
     <string name="lbl_my_media">My media</string>
-    <string name="pref_theme_dark">Dark (Default)</string>
-    <string name="pref_theme_emerald">Classic emerald</string>
     <string name="pref_about_title">About</string>
     <string name="pref_external_player">Use external player</string>
     <string name="pref_next_up_timeout_summary">How long to wait before playing the next item</string>
@@ -289,7 +287,6 @@
     <string name="watch_now">Watch now</string>
     <string name="pref_next_up_behavior_title">Show next video info</string>
     <string name="pref_still_watching_behavior_title">Show inactivity timeout popup</string>
-    <string name="pref_app_theme">App theme</string>
     <string name="pref_device_model">Device model</string>
     <string name="grid_direction">Grid direction</string>
     <string name="grid_direction_horizontal">Horizontal</string>
@@ -373,7 +370,6 @@
     <string name="user_picker_last_user_title">Most recently used</string>
     <string name="user_picker_last_user_summary">Use the last active account</string>
     <string name="lbl_switch_user">Switch account</string>
-    <string name="pref_theme_muted_purple">Muted purple</string>
     <string name="no_network_permissions">Jellyfin requires network permissions to function</string>
     <string name="press_to_close">Press to close</string>
     <string name="saved_servers">Saved servers</string>
@@ -457,17 +453,18 @@
     <string name="server_issue_timeout">Connection timed out</string>
     <string name="server_issue_ssl_handshake">SSL handshake failed</string>
     <string name="pref_customization">Customization</string>
+    <string name="pref_app_theme">Appearance</string>
+    <string name="pref_theme_dark">Dark</string>
+    <string name="pref_theme_light">Light</string>
     <string name="sort_accounts_by">Sort accounts by</string>
     <string name="pref_accounts">Accounts</string>
     <string name="pref_behavior">Behavior</string>
     <string name="pref_browsing">Browsing</string>
-    <string name="pref_theme">Theme</string>
     <string name="pref_home_description">Configure shown sections</string>
     <string name="pref_libraries">Libraries</string>
     <string name="pref_libraries_description">Change how libraries are displayed</string>
     <string name="pref_login">Login</string>
     <string name="pref_login_description">Servers, accounts, automatic sign in</string>
-    <string name="pref_customization_description">Theme, home, remapping</string>
     <string name="pref_playback_description">Video, subtitles, live tv, next up</string>
     <string name="pref_video">Video</string>
     <string name="pref_subtitles">Subtitles</string>
@@ -698,8 +695,6 @@
     <string name="truehd_atmos">TrueHD Atmos</string>
 
     <!-- Cinema UI -->
-    <string name="pref_cinema_light_theme">Light Cinema theme</string>
-    <string name="pref_cinema_light_theme_description">Use a light appearance for home, details, search and profile</string>
     <string name="cinema_tab_all">All</string>
     <string name="cinema_tab_collections">Collections</string>
     <string name="cinema_tab_genres">Genres</string>
@@ -881,17 +876,30 @@
     <string name="sdns_pref_profiles_loading">Loading profiles…</string>
     <string name="sdns_pref_not_configured">SUPABASE_URL and SUPABASE_KEY are missing in .env</string>
     <string name="genre_visible">Show genres</string>
-    <string name="genre_categories">Collections as genres</string>
-    <string name="genre_grouping">Group collections</string>
-    <string name="genre_used">Used as a genre</string>
-    <string name="genre_decades">Show decades as categories</string>
+    <string name="genre_sections">Visible main categories</string>
+    <string name="genre_auto">Discover – automatic categories</string>
+    <string name="genre_assign">Assign collections</string>
+    <string name="genre_stacks">Stack</string>
+    <string name="genre_decades">Decades</string>
+    <string name="genre_discover">Discover</string>
+    <string name="genre_long">Over 2 hours</string>
+    <string name="genre_long_episodes">Long episodes</string>
+    <string name="genre_added">Recently added</string>
+    <string name="genre_short_setting">Up to 90 minutes / Short episodes (up to 30 min)</string>
+    <string name="genre_long_setting">Over 2 hours / Long episodes (over 60 min)</string>
+    <string name="genre_rated_setting">Top rated (7.5 or higher)</string>
+    <string name="genre_added_setting">Recently added (last 30 titles)</string>
+    <plurals name="genre_subcategories">
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
+    </plurals>
     <string name="genre_all">Select all</string>
     <string name="genre_none">None</string>
     <string name="genre_retry">Try again</string>
     <string name="genre_error">Could not load genres or collections.</string>
     <string name="genre_empty">No categories available.</string>
     <string name="genre_short">Up to 90 minutes</string>
-    <string name="genre_episodes">Episodes ≤ 30 min</string>
+    <string name="genre_episodes">Short episodes</string>
     <string name="genre_rated">Top rated</string>
     <string name="genre_decade">%1$ss</string>
     <string name="genre_collection">Collection</string>

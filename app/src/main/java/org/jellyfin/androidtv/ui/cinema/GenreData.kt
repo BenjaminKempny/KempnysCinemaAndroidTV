@@ -54,7 +54,7 @@ private suspend fun <T> ApiClient.genrePages(
 }
 
 internal suspend fun ApiClient.genreBoxSets(artwork: Boolean = false) =
-	genrePages(setOf(BaseItemKind.BOX_SET), artwork = artwork) { it }
+	genrePages(setOf(BaseItemKind.BOX_SET), artwork = artwork, fields = setOf(ItemFields.CHILD_COUNT)) { it }
 
 /** Owned by the home ViewModel; replaced, not reused, when the signed-in account changes. */
 internal class GenreData(private val api: ApiClient, private val cache: CinemaCache?) {
@@ -66,10 +66,10 @@ internal class GenreData(private val api: ApiClient, private val cache: CinemaCa
 	private val restored = mutableSetOf<CinemaMediaType>()
 
 	suspend fun library(parent: UUID?, type: CinemaMediaType): List<GenreTitle> {
-		val key = "genres-$parent-$type"
+		val key = "genres-v2-$parent-$type"
 		libraries[parent to type]?.let { return it }
 		val titles = cache?.read<List<GenreTitle>>(key)
-			?: api.genrePages(setOf(type.itemKind), parent, true, setOf(ItemFields.GENRES), ::GenreTitle)
+			?: api.genrePages(setOf(type.itemKind), parent, true, setOf(ItemFields.GENRES, ItemFields.DATE_CREATED), ::GenreTitle)
 				.also { cache?.write(key, it) }
 		libraries[parent to type] = titles
 		return titles
@@ -117,8 +117,7 @@ internal class GenreData(private val api: ApiClient, private val cache: CinemaCa
 	private suspend fun loadCollections(type: CinemaMediaType, options: GenreOptions): List<GenreCollection> = coroutineScope {
 		val sets = boxSets(type).filter { box ->
 			val id = box.id.toString()
-			matches[box.id to type] != false &&
-				(id in options.categories || (type == CinemaMediaType.Movies && id !in options.ungrouped))
+			matches[box.id to type] != false && options.needsBox(id)
 		}
 		val missing = sets.any { (it.id to type) !in members.keys }
 		val result = sets.chunked(4).flatMap { batch ->

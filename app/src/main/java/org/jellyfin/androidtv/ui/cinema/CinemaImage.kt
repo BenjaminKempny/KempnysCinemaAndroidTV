@@ -51,15 +51,16 @@ fun CinemaAsyncImage(
 	contentScale: ContentScale = ContentScale.Crop,
 	alignment: Alignment = Alignment.Center,
 	colorFilter: ColorFilter? = null,
+	crossfade: Boolean = true,
 ) {
 	val imageLoader = koinInject<ImageLoader>()
 	val context = LocalContext.current
 	val reducedMotion = rememberReducedMotion()
 	val performanceMode = LocalCinemaPerformanceMode.current
-	val request = remember(context, model, reducedMotion, performanceMode) {
+	val request = remember(context, model, reducedMotion, performanceMode, crossfade) {
 		ImageRequest.Builder(context)
 			.data(if (performanceMode) model?.let(::performanceImageUrl) else model)
-			.crossfade(if (reducedMotion) 0 else CinemaMotion.ImageCrossfadeDuration)
+			.crossfade(if (reducedMotion || !crossfade) 0 else CinemaMotion.ImageCrossfadeDuration)
 			.build()
 	}
 

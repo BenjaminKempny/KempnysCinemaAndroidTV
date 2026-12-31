@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -164,39 +165,39 @@ fun CinemaHomeScreen(
 					.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 24.dp),
 			) {
 				BoxWithConstraints(Modifier.fillMaxSize()) {
-					// Keep the tab row mounted when selection follows D-pad focus.
-					val genreContent = if (state.view == CinemaView.Genres) {
-						genreBrowser(state, actions, posterUrl, railFocusRequester, maxWidth, listState)
-							?: return@BoxWithConstraints
-					} else null
+					val genres = state.view == CinemaView.Genres
+					val quiz = state.view == CinemaView.Quiz
+					val headerHeight = maxOf(headerLogoSize, CinemaDimens.TabHeight + CinemaDimens.TabRowPadding * 2)
+					val gap = if (quiz || genres) 10.dp else CinemaDimens.SectionGap
+					val genreHeight = maxHeight - CinemaDimens.PageGutter - headerHeight - gap
 					// Size the whole section to the viewport, not an estimated header height.
 					val heroHeight = (
 						maxHeight - CinemaDimens.PageGutter - CinemaDimens.Overscan
 						).coerceIn(CinemaHeroMinHeight, CinemaHeroMaxHeight)
 
-					val quiz = state.view == CinemaView.Quiz
 					CinemaLazyColumn(
 						state = listState,
 						// Restores focus to the last focused row instead of letting it fall
 						// back to the header (which would scroll the page to the top).
-						modifier = Modifier.fillMaxSize().then(if (quiz) Modifier else Modifier.focusRestorer()),
-						centerFocus = !quiz,
+						modifier = Modifier.fillMaxSize().then(if (quiz || genres) Modifier else Modifier.focusRestorer()),
+						centerFocus = !quiz && !genres,
 						contentPadding = PaddingValues(
-							start = CinemaDimens.PageGutter,
-							end = CinemaDimens.PageGutter,
+							start = if (genres) 0.dp else CinemaDimens.PageGutter,
+							end = if (genres) 0.dp else CinemaDimens.PageGutter,
 							top = if (quiz) 12.dp else CinemaDimens.PageGutter,
-							bottom = if (quiz) 12.dp else CinemaDimens.Overscan,
+							bottom = if (genres) 0.dp else if (quiz) 12.dp else CinemaDimens.Overscan,
 						),
-						verticalArrangement = Arrangement.spacedBy(if (quiz || genreContent != null) 10.dp else CinemaDimens.SectionGap),
+						verticalArrangement = Arrangement.spacedBy(gap),
 					) {
 						item(key = "header", contentType = "header") {
 							CinemaHeader(
+								modifier = if (genres) Modifier.padding(horizontal = CinemaDimens.PageGutter) else Modifier,
 								tabs = tabs,
 								selectedIndex = views.indexOf(state.view),
 								onSelect = { onSelectView(views[it]) },
 								leftFocusRequester = railFocusRequester,
 								onNavigationFocus = { heroFocusRequested = true },
-								title = if (quiz) null else stringResource(
+								title = if (quiz || genres) null else stringResource(
 									when (state.view) {
 										CinemaView.All, CinemaView.Quiz -> when (state.mediaType) {
 											CinemaMediaType.Movies -> R.string.lbl_movies
@@ -226,10 +227,14 @@ fun CinemaHomeScreen(
 
 							CinemaView.Quiz -> item(key = "quiz") { quizContent(railFocusRequester, actions) }
 							CinemaView.Collections -> collectionsView(state, actions, posterUrl, railFocusRequester)
-							CinemaView.Genres -> genreContent?.invoke(this)
+							CinemaView.Genres -> item("genre-browser") {
+								Box(Modifier.fillMaxWidth().height(genreHeight.coerceAtLeast(1.dp))) {
+									GenreBrowser(state, actions, posterUrl, railFocusRequester, this@BoxWithConstraints.maxWidth)
+								}
+							}
 						}
 
-						if (state.loading && genreContent == null) {
+						if (state.loading && !genres) {
 							item(key = "skeleton", contentType = "skeleton") { CinemaSkeletonRow() }
 						}
 					}
@@ -259,29 +264,29 @@ fun CinemaHomeScreen(
 	}
 }
 
+private val headerLogoSize = 52.dp
+
 @Composable
 private fun CinemaHeader(
 	tabs: List<String>,
 	selectedIndex: Int,
 	onSelect: (Int) -> Unit,
 	title: String?,
+	modifier: Modifier = Modifier,
 	leftFocusRequester: FocusRequester? = null,
 	onNavigationFocus: () -> Unit,
 ) {
 	Column(
-		modifier = Modifier.cinemaFocusSection().onFocusChanged { if (it.hasFocus) onNavigationFocus() },
+		modifier = modifier.cinemaFocusSection().onFocusChanged { if (it.hasFocus) onNavigationFocus() },
 		verticalArrangement = Arrangement.spacedBy(18.dp),
 	) {
 		BoxWithConstraints(Modifier.fillMaxWidth()) {
 			Image(
-				painter = painterResource(
-					if (CinemaThemeState.isLight) R.drawable.kempnys_logo_header_light
-					else R.drawable.kempnys_logo_header
-				),
+				painter = painterResource(R.drawable.kempnys_logo),
 				contentDescription = null,
 				modifier = Modifier
 					.align(Alignment.CenterStart)
-					.size(52.dp),
+					.size(headerLogoSize),
 			)
 
 			CinemaTabRow(

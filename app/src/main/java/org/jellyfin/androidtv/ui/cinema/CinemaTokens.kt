@@ -2,91 +2,91 @@ package org.jellyfin.androidtv.ui.cinema
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.ui.base.colorScheme
 
-/**
- * Colour tokens ported from the web token set (`_cinemaTokens.scss`).
- *
- * Every token resolves against the palette that is currently active
- * ([CinemaThemeState.palette]), so switching between the dark and light appearance only
- * requires swapping that palette — all call sites keep working and recompose automatically
- * because the palette is held in a snapshot state.
- */
-object CinemaColors {
-	private inline val palette: CinemaPalette get() = CinemaThemeState.palette
+private val darkPalette = CinemaPalette(false)
+private val lightPalette by lazy { CinemaPalette(true) }
 
-	val PageBase: Color get() = palette.pageBase
-	val PageGradientTop: Color get() = palette.pageGradientTop
-	val PageGradientMid: Color get() = palette.pageGradientMid
-	val ShellTop: Color get() = palette.shellTop
-	val ShellBottom: Color get() = palette.shellBottom
-	val Border: Color get() = palette.border
-	val BorderStrong: Color get() = palette.borderStrong
-	val Text: Color get() = palette.text
-	val TextSoft: Color get() = palette.textSoft
-	val Muted: Color get() = palette.muted
-	val Accent: Color get() = palette.accent
-	val AccentText: Color get() = palette.accentText
-	val AccentFocused: Color get() = palette.accentFocused
-	val AccentFocusedText: Color get() = palette.accentFocusedText
-	val Rail: Color get() = palette.rail
-	val RailBlur: Color get() = palette.railBlur
-	val NavActive: Color get() = palette.navActive
-	val NavActiveText: Color get() = palette.navActiveText
-	val Button: Color get() = palette.button
-	val ButtonFocused: Color get() = palette.buttonFocused
-	val HeroBackground: Color get() = palette.heroBackground
-	val CardPlaceholder: Color get() = palette.cardPlaceholder
-	val Input: Color get() = palette.input
-	val Surface: Color get() = palette.surface
-	val Focus: Color get() = palette.focus
-	val FocusRing: Color get() = palette.focusRing
-	val FocusSeparator: Color get() = palette.focusSeparator
-	val FocusGlow: Color get() = palette.focusGlow
+// Fragments and dialogs have separate compositions, but share one live selection.
+var CinemaColors by mutableStateOf(darkPalette)
+	private set
 
-	val Tag: Color get() = palette.tag
-	val TagBorder: Color get() = palette.tagBorder
-	val Star: Color get() = palette.star
+internal fun setCinemaLightTheme(light: Boolean) {
+	CinemaColors = if (light) lightPalette else darkPalette
+}
 
-	/** Text rendered on top of artwork (hero, wide cards). Always light, the scrim stays dark. */
-	val OnMedia: Color get() = palette.onMedia
-	val OnMediaSoft: Color get() = palette.onMediaSoft
-	val OnMediaMuted: Color get() = palette.onMediaMuted
+@Immutable
+class CinemaPalette internal constructor(val isLight: Boolean) {
+	val PageBase = if (isLight) Color(0xFFF6F2FC) else Color(0xFF080C12)
+	val Border = if (isLight) Color(0x337F6CD0) else Color(0x24E5F0FF)
+	val BorderStrong = if (isLight) Color(0x597F6CD0) else Color(0x38E5F0FF)
+	val Text = if (isLight) Color(0xFF2B2540) else Color(0xFFF6F8FC)
+	val TextSoft = if (isLight) Color(0xFF4A4363) else Color(0xFFD2DDEA)
+	val Muted = if (isLight) Color(0xFF696180) else Color(0xFFB6C0CD)
+	val Accent = if (isLight) Color(0xFFB9AEEC) else Color(0xFFCDD0FF)
+	val AccentText = if (isLight) Color(0xFF231C47) else Color(0xFF142232)
+	val AccentFocused = if (isLight) Color(0xFF6A55C2) else Color.White
+	val AccentFocusedText = if (isLight) Color.White else Color(0xFF0B1420)
+	val Danger = if (isLight) Color(0xFF982942) else Color(0xFFFFB4AB)
+	val Surface = if (isLight) Color(0xFFFFFCFE) else Color(0xFF1B2532)
+	val Rail = if (isLight) Surface else Color(0xFF1A222E)
+	val NavActive = if (isLight) Color(0x59C9BDF0) else Color(0x35B6ACFF)
+	val NavActiveText = if (isLight) Color(0xFF3B2F63) else Color(0xFFF0F7FF)
+	val Button = if (isLight) Color(0xE6FFFFFF) else Color(0xE0323D4C)
+	val ButtonFocused = if (isLight) Color(0xFFE6DFF8) else Color(0xE048586E)
+	val CardPlaceholder = if (isLight) Color(0xFFEDE7F7) else Color(0xFF24303E)
+	val Input = if (isLight) Surface else Color(0xFF202A38)
+	val Focus = if (isLight) Color(0xFF725BC8) else Color(0xFFD4E8FF)
+	val FocusRing = if (isLight) Color(0x667F6CD0) else Color(0x40A9CFFF)
+	val Tag = if (isLight) Color(0xF2FFF4EA) else Color(0xB81A232F)
+	val TagBorder = if (isLight) Color(0x66F29A5E) else Color(0x38E4EFFF)
+	val Star = if (isLight) Color(0xFFC77818) else Color(0xFFF5B82E)
+	val PageBackground = if (isLight) {
+		Brush.linearGradient(listOf(Color(0xFFFCEEF3), Color(0xFFF1EDFB), Color(0xFFFFF5DD)))
+	} else {
+		Brush.verticalGradient(0f to Color(0xFF243142), 0.55f to Color(0xFF111821), 1f to PageBase)
+	}
+	val ShellBackground = if (isLight) {
+		Brush.verticalGradient(listOf(Color(0xEBFFFCFE), Color(0xF2F4F0FC)))
+	} else {
+		Brush.verticalGradient(listOf(Color(0xEB28313E), Color(0xF50E131B)))
+	}
 
-	/** Page background: `--cinema-page-bg` gradient stack flattened to a vertical gradient. */
-	val PageBackground: Brush get() = palette.pageBackground
-
-	/** `.cinemaShell` background gradient. */
-	val ShellBackground: Brush get() = palette.shellBackground
-
-	/** Hero scrim layer 1 — horizontal, start -> end (`cinema.scss:318`). */
-	val HeroScrimHorizontal: Brush get() = palette.heroScrimHorizontal
-
-	/** Hero scrim layer 2 — vertical, bottom -> top, transparent at 80%. */
-	val HeroScrimVertical: Brush get() = palette.heroScrimVertical
-
-	/** Wide card scrim (`cinema.scss:578`) — applied to the bottom 66% of the card. */
-	val WideCardScrim: Brush get() = palette.wideCardScrim
-
-	/** Skeleton shimmer gradient (`cinema.scss:762`). */
-	val ShimmerColors: List<Color> get() = palette.shimmerColors
-
-	/** Gradient ink for page titles, `null` when titles use plain [Text]. */
-	val TitleBrush: Brush? get() = palette.titleBrush
-
-	/** Pill marker in front of section titles, `null` when hidden. */
-	val SectionMarker: Brush? get() = palette.sectionMarker
-	val SectionTitle: Color get() = palette.sectionTitle
-
-	/** Progress bar fill. */
-	val Progress: Brush get() = palette.progress
-
-	/** Secondary warm accent. */
-	val Highlight: Color get() = palette.highlight
-	val HighlightText: Color get() = palette.highlightText
+	// Artwork always has a dark scrim, even on light pages.
+	val HeroBackground = Color(0xFF172330)
+	val OnMedia = Color(0xFFF6F8FC)
+	val OnMediaSoft = Color(0xFFD2DDEA)
+	val OnMediaMuted = Color(0xFFB6C0CD)
+	val Apricot = Color(0xFFFFD98A)
+	val HeroScrimHorizontal = Brush.horizontalGradient(
+		0f to Color(0xD9040A12),
+		0.6f to Color(0x52040A12),
+		1f to Color(0x14040A12),
+	)
+	val HeroScrimVertical = Brush.verticalGradient(
+		0f to Color.Transparent,
+		0.2f to Color.Transparent,
+		1f to Color(0xE00B0B13),
+	)
+	val WideCardScrim = Brush.verticalGradient(
+		listOf(Color.Transparent, Color(0xE6030910)),
+	)
+	val ShimmerColors = if (isLight) listOf(CardPlaceholder, Surface, CardPlaceholder)
+	else listOf(Color(0xFF1C2735), Color(0xFF2B394A), Color(0xFF1C2735))
+	val SectionTitle = if (isLight) Color(0xFF3B2F63) else Text
+	val TitleBrush = Brush.horizontalGradient(
+		if (isLight) listOf(AccentFocused, Color(0xFFA14E87), Color(0xFFAE5424))
+		else listOf(Accent, Color(0xFFF0C6ED), Color(0xFFFFC9A3))
+	)
+	val Progress = Brush.horizontalGradient(listOf(if (isLight) Focus else Accent, Color(0xFFF29A5E)))
+	internal val scheme = colorScheme()
 }
 
 /**
@@ -96,7 +96,6 @@ object CinemaColors {
 @Immutable
 object CinemaDimens {
 	val CardRadius = 14.dp
-	val ThemeCardRadius = 12.dp
 	val HeroRadius = 26.dp
 	val ShellRadius = 30.dp
 	val PosterRadius = 18.dp
@@ -111,8 +110,12 @@ object CinemaDimens {
 
 	val RailWidth = 64.dp
 	val RailWidthExpanded = 240.dp
-	val RailItemSize = 48.dp
-	val RailIconSize = 23.dp
+	val ButtonHeight = 48.dp
+	val ButtonIcon = 21.dp
+	val ButtonGap = 9.dp
+	val ButtonPadding = 22.dp
+	val RailItemSize = ButtonHeight
+	val RailIconSize = ButtonIcon
 	val RailGap = 16.dp
 
 	val RowGap = 20.dp
@@ -144,8 +147,8 @@ object CinemaDimens {
 	/** Overscan safe padding for TV. */
 	val Overscan = 48.dp
 
-	val TabHeight = 48.dp
-	val ButtonHeight = 48.dp
+	val TabHeight = ButtonHeight
+	val TabRowPadding = 7.dp
 	val ProgressHeight = 3.dp
 	val PlayBadgeSize = 36.dp
 
